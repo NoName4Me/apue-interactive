@@ -13,7 +13,7 @@ try {
   const errors=[];
   page.on('pageerror',e=>errors.push(e.message));
   await page.goto(base);
-  await page.locator('h1').waitFor();
+  await page.locator('#main h1').waitFor();
   await mkdir('build/screenshots',{recursive:true});
   await page.screenshot({path:'build/screenshots/01-home.png'});
   const units=(await Promise.all(['01-07','08-14','15-21'].map(x=>readFile('docs/data/units-'+x+'.json','utf8').then(JSON.parse)))).flat();
@@ -29,6 +29,13 @@ try {
   await page.locator('[data-wb="read"]').click();
   await page.locator('[data-wb="select"]').click();
   await page.locator('[data-wb="read"]').click();
+  assert(await page.locator('.wb-visual').innerText().then(s=>s.includes('offset 2')),'dup must share offset');
+  await page.locator('[data-reveal]').click();
+  await page.locator('[data-rate="understood"]').click();
+  await page.locator('#complete-unit').click();
+  await page.reload();
+  await page.locator('#complete-unit').waitFor();
+  assert(await page.locator('#complete-unit').innerText().then(s=>s.includes('取消')),'completion persists');
   await page.locator('#theme').click();
   await page.screenshot({path:'build/screenshots/03-unit-dark.png'});
   await page.locator('#language').click();
@@ -36,7 +43,7 @@ try {
   await page.locator('#language').click();
   await page.locator('#theme').click();
   await page.locator('#search-open').click();
-  await page.locator('#search-input').fill('mmap');
+  await page.locator('#search').fill('mmap');
   await page.locator('#search-results a').first().waitFor();
   await page.locator('#search-results a').first().click();
   const manifest=JSON.parse(await readFile('docs/archify/manifest.json','utf8'));

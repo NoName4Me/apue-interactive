@@ -45,13 +45,13 @@ with tempfile.TemporaryDirectory() as tmp:
                 data+=chunk
         assert token in data,(token,data)
         return data
+    reaped=False
     try:
         until(b"unix$ ")
         os.write(fd,b"sleep 10\n")
         time.sleep(.15)
         os.write(fd,b"\x1a")
         until(b"stopped")
-        until(b"unix$ ") if False else None
         os.write(fd,b"fg %1\n")
         time.sleep(.15)
         os.write(fd,b"\x03")
@@ -60,15 +60,18 @@ with tempfile.TemporaryDirectory() as tmp:
         deadline=time.monotonic()+5
         while True:
             got,st=os.waitpid(pid,os.WNOHANG)
-            if got: break
+            if got:
+                reaped=True
+                break
             assert time.monotonic()<deadline,"shell failed to exit"
             time.sleep(.03)
     finally:
         os.close(fd)
-        try: os.kill(pid,signal.SIGKILL)
-        except ProcessLookupError: pass
-        try: os.waitpid(pid,0)
-        except ChildProcessError: pass
+        if not reaped:
+            try: os.kill(pid,signal.SIGKILL)
+            except ProcessLookupError: pass
+            try: os.waitpid(pid,0)
+            except ChildProcessError: pass
     print("PASS shell: pipeline and PTY stop/foreground")
     tcp=d/"server";cc(ROOT/"docs/projects/tcp/server.c",tcp)
     p,port=start([tcp,"0"],d)

@@ -11,3 +11,7 @@ for(const u of units){assert.match(u.id,/^\d\d-[a-z]+$/);assert.ok(u.id.startsWi
 for(const m of maps){bi(m.title);bi(m.conclusion);assert.ok(ids.has(m.chapter+'-'+m.unit));let ns=new Set(m.nodes.map(n=>n.id));assert.equal(ns.size,m.nodes.length);for(const n of m.nodes)bi(n.label);for(const e of m.edges){assert.ok(ns.has(e.from)&&ns.has(e.to));if(m.type!=='workflow')bi(e.label);else assert.ok(typeof e.label.zh==='string'&&typeof e.label.en==='string')}for(const s of m.steps)bi(s)}
 assert.equal(new Set(maps.map(m=>m.type)).size,6);
 console.log('Validated 21 chapters, 147 bilingual units, 21 visual models (6 types), and legacy labs/quiz data.');
+
+const projectData=await read('data/projects.json');assert.equal(projectData.length,4);
+const {workbenchKeys}=await import('../docs/workbench.js');assert.equal(workbenchKeys.size,18);for(const key of workbenchKeys)assert.ok(ids.has(key),key);
+console.log('Validated 4 projects and 18 interactive model links.');

@@ -9,7 +9,7 @@ permissions:
   id-token: write
 concurrency:
   group: pages
-  cancel-in-progress: false
+  cancel-in-progress: true
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -32,8 +32,17 @@ jobs:
           repository: tt-a1i/archify
           ref: b42e7d7fd769f47159b5894609b25201b4ce6064
           path: .archify
+          persist-credentials: false
       - name: Generate native teaching explainers
-        run: node scripts/build-archify.mjs
+        run: ARCHIFY_CLI="$PWD/.archify/archify/bin/archify.mjs" node scripts/build-archify.mjs
+      - name: Build guided Archify stories
+        run: ARCHIFY_CLI="$PWD/.archify/archify/bin/archify.mjs" node scripts/build-story.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: archify-build-evidence
+          path: build/archify/
+          if-no-files-found: ignore
       - name: Install browser test driver
         run: npm install --no-save --no-package-lock --no-audit --no-fund playwright@1.51.1
       - name: Browser acceptance
