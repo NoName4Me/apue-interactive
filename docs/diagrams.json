@@ -1,0 +1,1451 @@
+[
+  {
+    "id": "kernel",
+    "title": {
+      "zh": "调用边界",
+      "en": "Call boundary"
+    },
+    "nodes": [
+      {
+        "id": "app",
+        "type": "frontend",
+        "label": {
+          "zh": "应用程序",
+          "en": "Application"
+        },
+        "description": {
+          "zh": "用户代码：printf/read 等。",
+          "en": "User code: printf/read and friends."
+        }
+      },
+      {
+        "id": "libc",
+        "type": "backend",
+        "label": {
+          "zh": "C 库",
+          "en": "C library"
+        },
+        "description": {
+          "zh": "提供标准接口和用户态缓冲。",
+          "en": "Provides standard interfaces and userspace buffers."
+        }
+      },
+      {
+        "id": "kernel",
+        "type": "backend",
+        "label": {
+          "zh": "内核",
+          "en": "Kernel"
+        },
+        "description": {
+          "zh": "验证、管理并执行系统操作。",
+          "en": "Validates, manages and performs kernel operations."
+        }
+      },
+      {
+        "id": "file",
+        "type": "database",
+        "label": {
+          "zh": "文件 / 设备",
+          "en": "File / device"
+        },
+        "description": {
+          "zh": "数据、缓存和持久存储的资源。",
+          "en": "Data, caches and storage resources."
+        }
+      }
+    ],
+    "edges": [
+      {
+        "from": "app",
+        "to": "libc",
+        "label": {
+          "zh": "库调用",
+          "en": "Library call"
+        }
+      },
+      {
+        "from": "libc",
+        "to": "kernel",
+        "label": {
+          "zh": "系统调用",
+          "en": "System call"
+        }
+      },
+      {
+        "from": "kernel",
+        "to": "file",
+        "label": {
+          "zh": "操作资源",
+          "en": "Resource access"
+        }
+      }
+    ],
+    "steps": [
+      {
+        "focus": "app",
+        "text": {
+          "zh": "应用请求输出一行。",
+          "en": "The application requests output."
+        }
+      },
+      {
+        "focus": "libc",
+        "text": {
+          "zh": "libc 可能先缓存；不是每次调用都进入内核。",
+          "en": "libc may buffer; not every call enters the kernel."
+        }
+      },
+      {
+        "focus": "kernel",
+        "text": {
+          "zh": "write 等系统调用进入内核，检查参数和权限。",
+          "en": "A syscall such as write enters the kernel and checks parameters and permissions."
+        }
+      },
+      {
+        "focus": "file",
+        "text": {
+          "zh": "成功返回可能只表示数据进入缓存。",
+          "en": "Success may mean only that data entered a cache."
+        }
+      }
+    ]
+  },
+  {
+    "id": "fd",
+    "title": {
+      "zh": "共享打开文件描述",
+      "en": "Shared open file description"
+    },
+    "nodes": [
+      {
+        "id": "a",
+        "type": "frontend",
+        "label": {
+          "zh": "fd A",
+          "en": "fd A"
+        },
+        "description": {
+          "zh": "进程中的描述符条目。",
+          "en": "A descriptor entry in a process."
+        }
+      },
+      {
+        "id": "b",
+        "type": "frontend",
+        "label": {
+          "zh": "fd B",
+          "en": "fd B"
+        },
+        "description": {
+          "zh": "dup 后的新描述符。",
+          "en": "The new descriptor from dup."
+        }
+      },
+      {
+        "id": "ofd",
+        "type": "backend",
+        "label": {
+          "zh": "打开文件描述",
+          "en": "Open file description"
+        },
+        "description": {
+          "zh": "共享 offset 与状态标志。",
+          "en": "Shared offset and status flags."
+        }
+      },
+      {
+        "id": "inode",
+        "type": "database",
+        "label": {
+          "zh": "底层文件",
+          "en": "Underlying file"
+        },
+        "description": {
+          "zh": "文件数据和元数据。",
+          "en": "File data and metadata."
+        }
+      }
+    ],
+    "edges": [
+      {
+        "from": "a",
+        "to": "ofd",
+        "label": {
+          "zh": "引用",
+          "en": "Refers to"
+        }
+      },
+      {
+        "from": "b",
+        "to": "ofd",
+        "label": {
+          "zh": "同一引用",
+          "en": "Same reference"
+        }
+      },
+      {
+        "from": "ofd",
+        "to": "inode",
+        "label": {
+          "zh": "访问",
+          "en": "Accesses"
+        }
+      }
+    ],
+    "steps": [
+      {
+        "focus": "a",
+        "text": {
+          "zh": "open 得到 A，初始偏移 0。",
+          "en": "open creates A, initial offset 0."
+        }
+      },
+      {
+        "focus": "b",
+        "text": {
+          "zh": "dup(A) 得到 B，仍指向同一 OFD。",
+          "en": "dup(A) creates B pointing to the same OFD."
+        }
+      },
+      {
+        "focus": "ofd",
+        "text": {
+          "zh": "read(A, 1) 将偏移从 0 推到 1。",
+          "en": "read(A, 1) advances offset from 0 to 1."
+        }
+      },
+      {
+        "focus": "inode",
+        "text": {
+          "zh": "read(B, 1) 从偏移 1 读取下一字节。",
+          "en": "read(B, 1) reads the next byte at offset 1."
+        }
+      }
+    ]
+  },
+  {
+    "id": "process",
+    "title": {
+      "zh": "进程创建与回收",
+      "en": "Process creation and reaping"
+    },
+    "nodes": [
+      {
+        "id": "parent",
+        "type": "frontend",
+        "label": {
+          "zh": "父进程",
+          "en": "Parent"
+        },
+        "description": {
+          "zh": "创建并等待子进程。",
+          "en": "Creates and waits for a child."
+        }
+      },
+      {
+        "id": "child",
+        "type": "backend",
+        "label": {
+          "zh": "子进程",
+          "en": "Child"
+        },
+        "description": {
+          "zh": "fork 后拥有独立地址空间。",
+          "en": "Logically separate address space after fork."
+        }
+      },
+      {
+        "id": "image",
+        "type": "backend",
+        "label": {
+          "zh": "新程序映像",
+          "en": "New program image"
+        },
+        "description": {
+          "zh": "exec 保留 PID，替换映像。",
+          "en": "exec replaces image while keeping PID."
+        }
+      },
+      {
+        "id": "zombie",
+        "type": "database",
+        "label": {
+          "zh": "退出状态",
+          "en": "Exit status"
+        },
+        "description": {
+          "zh": "内核保留退出状态直至回收。",
+          "en": "Kernel retains exit status until reaped."
+        }
+      }
+    ],
+    "edges": [
+      {
+        "from": "parent",
+        "to": "child",
+        "label": {
+          "zh": "fork",
+          "en": "fork"
+        }
+      },
+      {
+        "from": "child",
+        "to": "image",
+        "label": {
+          "zh": "exec",
+          "en": "exec"
+        }
+      },
+      {
+        "from": "image",
+        "to": "zombie",
+        "label": {
+          "zh": "exit",
+          "en": "exit"
+        }
+      }
+    ],
+    "steps": [
+      {
+        "focus": "parent",
+        "text": {
+          "zh": "父进程 fork，收到子 PID。",
+          "en": "Parent forks and gets child PID."
+        }
+      },
+      {
+        "focus": "child",
+        "text": {
+          "zh": "子进程得到 0，可调整 fd 后 exec。",
+          "en": "Child gets 0; can adjust descriptors then exec."
+        }
+      },
+      {
+        "focus": "image",
+        "text": {
+          "zh": "新程序运行并终止。",
+          "en": "New image runs and exits."
+        }
+      },
+      {
+        "focus": "zombie",
+        "text": {
+          "zh": "父进程 waitpid 回收状态；不再有僵尸。",
+          "en": "Parent reaps status with waitpid; zombie is gone."
+        }
+      }
+    ]
+  },
+  {
+    "id": "session",
+    "title": {
+      "zh": "终端作业控制",
+      "en": "Terminal job control"
+    },
+    "nodes": [
+      {
+        "id": "terminal",
+        "type": "external",
+        "label": {
+          "zh": "控制终端",
+          "en": "Controlling terminal"
+        },
+        "description": {
+          "zh": "终端驱动维护前台 PGID。",
+          "en": "Driver tracks foreground PGID."
+        }
+      },
+      {
+        "id": "session",
+        "type": "backend",
+        "label": {
+          "zh": "会话",
+          "en": "Session"
+        },
+        "description": {
+          "zh": "包含一个或多个进程组。",
+          "en": "Contains one or more process groups."
+        }
+      },
+      {
+        "id": "shell",
+        "type": "frontend",
+        "label": {
+          "zh": "Shell 作业控制",
+          "en": "Shell job control"
+        },
+        "description": {
+          "zh": "用 tcsetpgrp 切换前台。",
+          "en": "Switches foreground via tcsetpgrp."
+        }
+      },
+      {
+        "id": "job",
+        "type": "backend",
+        "label": {
+          "zh": "前台作业组",
+          "en": "Foreground job group"
+        },
+        "description": {
+          "zh": "接收终端生成的作业信号。",
+          "en": "Receives terminal-generated job signals."
+        }
+      }
+    ],
+    "edges": [
+      {
+        "from": "terminal",
+        "to": "session",
+        "label": {
+          "zh": "控制关联",
+          "en": "Associated"
+        }
+      },
+      {
+        "from": "session",
+        "to": "shell",
+        "label": {
+          "zh": "包含 shell",
+          "en": "Contains shell"
+        }
+      },
+      {
+        "from": "shell",
+        "to": "job",
+        "label": {
+          "zh": "组织作业",
+          "en": "Organizes job"
+        }
+      }
+    ],
+    "steps": [
+      {
+        "focus": "shell",
+        "text": {
+          "zh": "shell 启动管道作业，将成员放在同一进程组。",
+          "en": "Shell starts a pipeline in one process group."
+        }
+      },
+      {
+        "focus": "terminal",
+        "text": {
+          "zh": "tcsetpgrp 设置终端前台组。",
+          "en": "tcsetpgrp sets the terminal's foreground group."
+        }
+      },
+      {
+        "focus": "job",
+        "text": {
+          "zh": "Ctrl-C 产生 SIGINT，发送给前台组。",
+          "en": "Ctrl-C generates SIGINT for the foreground group."
+        }
+      },
+      {
+        "focus": "shell",
+        "text": {
+          "zh": "shell 等待作业并重新获得前台。",
+          "en": "Shell waits and regains foreground control."
+        }
+      }
+    ]
+  },
+  {
+    "id": "signal",
+    "title": {
+      "zh": "信号从产生到处理",
+      "en": "Signal generation to handling"
+    },
+    "nodes": [
+      {
+        "id": "sender",
+        "type": "external",
+        "label": {
+          "zh": "信号来源",
+          "en": "Signal source"
+        },
+        "description": {
+          "zh": "进程、内核、终端等。",
+          "en": "Process, kernel, terminal and others."
+        }
+      },
+      {
+        "id": "pending",
+        "type": "messagebus",
+        "label": {
+          "zh": "挂起集合",
+          "en": "Pending set"
+        },
+        "description": {
+          "zh": "普通信号可能合并。",
+          "en": "Ordinary signals may coalesce."
+        }
+      },
+      {
+        "id": "mask",
+        "type": "security",
+        "label": {
+          "zh": "线程掩码",
+          "en": "Thread mask"
+        },
+        "description": {
+          "zh": "决定当前线程是否可交付。",
+          "en": "Controls eligibility for delivery."
+        }
+      },
+      {
+        "id": "handler",
+        "type": "backend",
+        "label": {
+          "zh": "处置 / sigwait",
+          "en": "Disposition / sigwait"
+        },
+        "description": {
+          "zh": "默认、忽略、handler 或同步接收。",
+          "en": "Default, ignore, handler or synchronous wait."
+        }
+      }
+    ],
+    "edges": [
+      {
+        "from": "sender",
+        "to": "pending",
+        "label": {
+          "zh": "产生",
+          "en": "Generate"
+        }
+      },
+      {
+        "from": "pending",
+        "to": "mask",
+        "label": {
+          "zh": "选择",
+          "en": "Select"
+        }
+      },
+      {
+        "from": "mask",
+        "to": "handler",
+        "label": {
+          "zh": "可交付",
+          "en": "Eligible"
+        }
+      }
+    ],
+    "steps": [
+      {
+        "focus": "sender",
+        "text": {
+          "zh": "产生 SIGUSR1。",
+          "en": "Generate SIGUSR1."
+        }
+      },
+      {
+        "focus": "pending",
+        "text": {
+          "zh": "若被屏蔽，则保持挂起。",
+          "en": "If blocked, it remains pending."
+        }
+      },
+      {
+        "focus": "mask",
+        "text": {
+          "zh": "解除屏蔽或用 sigwait 同步接收。",
+          "en": "Unblock or consume using sigwait."
+        }
+      },
+      {
+        "focus": "handler",
+        "text": {
+          "zh": "handler 仅做异步安全工作，或由 sigwait 返回。",
+          "en": "Handler performs only async-safe work, or sigwait returns."
+        }
+      }
+    ]
+  },
+  {
+    "id": "thread",
+    "title": {
+      "zh": "锁与共享不变量",
+      "en": "Lock and shared invariant"
+    },
+    "nodes": [
+      {
+        "id": "a",
+        "type": "frontend",
+        "label": {
+          "zh": "线程 A",
+          "en": "Thread A"
+        },
+        "description": {
+          "zh": "请求进入临界区。",
+          "en": "Requests entry to critical section."
+        }
+      },
+      {
+        "id": "b",
+        "type": "frontend",
+        "label": {
+          "zh": "线程 B",
+          "en": "Thread B"
+        },
+        "description": {
+          "zh": "同样访问共享状态。",
+          "en": "Also accesses shared state."
+        }
+      },
+      {
+        "id": "lock",
+        "type": "security",
+        "label": {
+          "zh": "Mutex",
+          "en": "Mutex"
+        },
+        "description": {
+          "zh": "控制互斥并建立同步。",
+          "en": "Controls exclusion and establishes synchronization."
+        }
+      },
+      {
+        "id": "state",
+        "type": "database",
+        "label": {
+          "zh": "共享状态",
+          "en": "Shared state"
+        },
+        "description": {
+          "zh": "所有修改必须维护不变量。",
+          "en": "All updates must preserve invariants."
+        }
+      }
+    ],
+    "edges": [
+      {
+        "from": "a",
+        "to": "lock",
+        "label": {
+          "zh": "lock",
+          "en": "lock"
+        }
+      },
+      {
+        "from": "b",
+        "to": "lock",
+        "label": {
+          "zh": "lock",
+          "en": "lock"
+        }
+      },
+      {
+        "from": "lock",
+        "to": "state",
+        "label": {
+          "zh": "受保护访问",
+          "en": "Protected access"
+        }
+      }
+    ],
+    "steps": [
+      {
+        "focus": "a",
+        "text": {
+          "zh": "A 获取锁。",
+          "en": "A acquires the mutex."
+        }
+      },
+      {
+        "focus": "b",
+        "text": {
+          "zh": "B 在锁被占用时等待。",
+          "en": "B waits while the lock is held."
+        }
+      },
+      {
+        "focus": "state",
+        "text": {
+          "zh": "A 修改共享状态并解锁。",
+          "en": "A modifies state and unlocks."
+        }
+      },
+      {
+        "focus": "b",
+        "text": {
+          "zh": "B 获取锁并观察同步后的状态。",
+          "en": "B acquires and observes synchronized state."
+        }
+      }
+    ]
+  },
+  {
+    "id": "event",
+    "title": {
+      "zh": "就绪事件与实际 I/O",
+      "en": "Readiness versus I/O"
+    },
+    "nodes": [
+      {
+        "id": "peer",
+        "type": "external",
+        "label": {
+          "zh": "对端",
+          "en": "Peer"
+        },
+        "description": {
+          "zh": "产生输入或接收输出。",
+          "en": "Produces input or consumes output."
+        }
+      },
+      {
+        "id": "buffer",
+        "type": "messagebus",
+        "label": {
+          "zh": "内核缓冲",
+          "en": "Kernel buffer"
+        },
+        "description": {
+          "zh": "就绪由缓冲等状态决定。",
+          "en": "Readiness depends on buffer and other state."
+        }
+      },
+      {
+        "id": "poll",
+        "type": "backend",
+        "label": {
+          "zh": "事件通知",
+          "en": "Readiness event"
+        },
+        "description": {
+          "zh": "poll / epoll / kqueue。",
+          "en": "poll / epoll / kqueue."
+        }
+      },
+      {
+        "id": "app",
+        "type": "frontend",
+        "label": {
+          "zh": "事件循环",
+          "en": "Event loop"
+        },
+        "description": {
+          "zh": "执行非阻塞 I/O 并处理短读写。",
+          "en": "Performs nonblocking I/O and handles short transfers."
+        }
+      }
+    ],
+    "edges": [
+      {
+        "from": "peer",
+        "to": "buffer",
+        "label": {
+          "zh": "传输",
+          "en": "Transfer"
+        }
+      },
+      {
+        "from": "buffer",
+        "to": "poll",
+        "label": {
+          "zh": "报告就绪",
+          "en": "Report readiness"
+        }
+      },
+      {
+        "from": "poll",
+        "to": "app",
+        "label": {
+          "zh": "通知",
+          "en": "Notify"
+        }
+      }
+    ],
+    "steps": [
+      {
+        "focus": "peer",
+        "text": {
+          "zh": "对端写入一些数据。",
+          "en": "Peer writes some data."
+        }
+      },
+      {
+        "focus": "buffer",
+        "text": {
+          "zh": "数据进入接收缓冲。",
+          "en": "Data enters receive buffer."
+        }
+      },
+      {
+        "focus": "poll",
+        "text": {
+          "zh": "poll 报告可读，但不消费数据。",
+          "en": "poll reports readable but does not consume data."
+        }
+      },
+      {
+        "focus": "app",
+        "text": {
+          "zh": "应用读取，处理短读、EOF、EAGAIN 并更新状态。",
+          "en": "Application reads, handles short reads, EOF and EAGAIN, and updates state."
+        }
+      }
+    ]
+  },
+  {
+    "id": "ipc",
+    "title": {
+      "zh": "管道读写与 EOF",
+      "en": "Pipe reads, writes and EOF"
+    },
+    "nodes": [
+      {
+        "id": "writer",
+        "type": "frontend",
+        "label": {
+          "zh": "写端",
+          "en": "Writer"
+        },
+        "description": {
+          "zh": "可能有多个 fd 引用。",
+          "en": "May have multiple fd references."
+        }
+      },
+      {
+        "id": "pipe",
+        "type": "messagebus",
+        "label": {
+          "zh": "内核管道",
+          "en": "Kernel pipe"
+        },
+        "description": {
+          "zh": "有限容量字节流缓冲。",
+          "en": "Bounded byte-stream buffer."
+        }
+      },
+      {
+        "id": "reader",
+        "type": "backend",
+        "label": {
+          "zh": "读端",
+          "en": "Reader"
+        },
+        "description": {
+          "zh": "读完缓冲且无写端时 EOF。",
+          "en": "EOF when drained and no writers remain."
+        }
+      }
+    ],
+    "edges": [
+      {
+        "from": "writer",
+        "to": "pipe",
+        "label": {
+          "zh": "write",
+          "en": "write"
+        }
+      },
+      {
+        "from": "pipe",
+        "to": "reader",
+        "label": {
+          "zh": "read",
+          "en": "read"
+        }
+      }
+    ],
+    "steps": [
+      {
+        "focus": "writer",
+        "text": {
+          "zh": "写端写入字节。",
+          "en": "Writer writes bytes."
+        }
+      },
+      {
+        "focus": "pipe",
+        "text": {
+          "zh": "字节进入有限缓冲。",
+          "en": "Bytes enter a bounded buffer."
+        }
+      },
+      {
+        "focus": "reader",
+        "text": {
+          "zh": "读端消费字节，可能短读。",
+          "en": "Reader consumes bytes, possibly a short read."
+        }
+      },
+      {
+        "focus": "reader",
+        "text": {
+          "zh": "所有写端关闭且数据读完后 read 返回 0。",
+          "en": "When all writers close and bytes drain, read returns 0."
+        }
+      }
+    ]
+  },
+  {
+    "id": "socket",
+    "title": {
+      "zh": "TCP 监听与已连接描述符",
+      "en": "TCP listening and connected descriptors"
+    },
+    "nodes": [
+      {
+        "id": "client",
+        "type": "frontend",
+        "label": {
+          "zh": "客户端",
+          "en": "Client"
+        },
+        "description": {
+          "zh": "connect 建立连接。",
+          "en": "connect establishes a connection."
+        }
+      },
+      {
+        "id": "listen",
+        "type": "backend",
+        "label": {
+          "zh": "监听 socket",
+          "en": "Listening socket"
+        },
+        "description": {
+          "zh": "bind/listen 接受连接请求。",
+          "en": "bind/listen receives connection requests."
+        }
+      },
+      {
+        "id": "conn",
+        "type": "backend",
+        "label": {
+          "zh": "连接 socket",
+          "en": "Connected socket"
+        },
+        "description": {
+          "zh": "accept 返回新 fd。",
+          "en": "accept returns a new fd."
+        }
+      },
+      {
+        "id": "app",
+        "type": "frontend",
+        "label": {
+          "zh": "协议解析",
+          "en": "Protocol parser"
+        },
+        "description": {
+          "zh": "对字节流分帧。",
+          "en": "Frames the byte stream."
+        }
+      }
+    ],
+    "edges": [
+      {
+        "from": "client",
+        "to": "listen",
+        "label": {
+          "zh": "connect",
+          "en": "connect"
+        }
+      },
+      {
+        "from": "listen",
+        "to": "conn",
+        "label": {
+          "zh": "accept",
+          "en": "accept"
+        }
+      },
+      {
+        "from": "conn",
+        "to": "app",
+        "label": {
+          "zh": "recv 字节",
+          "en": "recv bytes"
+        }
+      }
+    ],
+    "steps": [
+      {
+        "focus": "listen",
+        "text": {
+          "zh": "服务器 bind 和 listen。",
+          "en": "Server binds and listens."
+        }
+      },
+      {
+        "focus": "client",
+        "text": {
+          "zh": "客户端 connect。",
+          "en": "Client connects."
+        }
+      },
+      {
+        "focus": "conn",
+        "text": {
+          "zh": "accept 返回新的已连接 fd，监听 fd 仍在。",
+          "en": "accept returns a new connected fd; listener remains."
+        }
+      },
+      {
+        "focus": "app",
+        "text": {
+          "zh": "应用循环接收并按协议分帧。",
+          "en": "Application loops over reads and frames the stream."
+        }
+      }
+    ]
+  },
+  {
+    "id": "fdpass",
+    "title": {
+      "zh": "跨进程传递打开文件引用",
+      "en": "Passing open-file references"
+    },
+    "nodes": [
+      {
+        "id": "broker",
+        "type": "backend",
+        "label": {
+          "zh": "权限代理",
+          "en": "Privilege broker"
+        },
+        "description": {
+          "zh": "认证与授权后打开文件。",
+          "en": "Opens a file after authentication and authorization."
+        }
+      },
+      {
+        "id": "unix",
+        "type": "messagebus",
+        "label": {
+          "zh": "UNIX socket",
+          "en": "UNIX socket"
+        },
+        "description": {
+          "zh": "SCM_RIGHTS 辅助数据。",
+          "en": "SCM_RIGHTS ancillary data."
+        }
+      },
+      {
+        "id": "client",
+        "type": "frontend",
+        "label": {
+          "zh": "客户端",
+          "en": "Client"
+        },
+        "description": {
+          "zh": "收到新的本地 fd。",
+          "en": "Receives a new local fd."
+        }
+      },
+      {
+        "id": "file",
+        "type": "database",
+        "label": {
+          "zh": "打开文件描述",
+          "en": "Open file description"
+        },
+        "description": {
+          "zh": "引用同一 OFD。",
+          "en": "References the same OFD."
+        }
+      }
+    ],
+    "edges": [
+      {
+        "from": "broker",
+        "to": "unix",
+        "label": {
+          "zh": "sendmsg",
+          "en": "sendmsg"
+        }
+      },
+      {
+        "from": "unix",
+        "to": "client",
+        "label": {
+          "zh": "recvmsg",
+          "en": "recvmsg"
+        }
+      },
+      {
+        "from": "client",
+        "to": "file",
+        "label": {
+          "zh": "访问",
+          "en": "Access"
+        }
+      }
+    ],
+    "steps": [
+      {
+        "focus": "broker",
+        "text": {
+          "zh": "代理先验证请求和对端凭据，再打开文件。",
+          "en": "Broker verifies request and peer credentials, then opens file."
+        }
+      },
+      {
+        "focus": "unix",
+        "text": {
+          "zh": "内核通过 SCM_RIGHTS 传递引用。",
+          "en": "Kernel transfers a reference through SCM_RIGHTS."
+        }
+      },
+      {
+        "focus": "client",
+        "text": {
+          "zh": "接收方分配自己的 fd，并设置 CLOEXEC。",
+          "en": "Receiver gets its own fd and sets CLOEXEC."
+        }
+      },
+      {
+        "focus": "file",
+        "text": {
+          "zh": "双方 fd 可引用同一个 OFD。",
+          "en": "Both descriptors can refer to the same OFD."
+        }
+      }
+    ]
+  },
+  {
+    "id": "tty",
+    "title": {
+      "zh": "伪终端的双端模型",
+      "en": "Pseudo-terminal pair"
+    },
+    "nodes": [
+      {
+        "id": "terminal",
+        "type": "frontend",
+        "label": {
+          "zh": "终端模拟器",
+          "en": "Terminal emulator"
+        },
+        "description": {
+          "zh": "处理显示、输入与窗口变化。",
+          "en": "Handles display, input and window changes."
+        }
+      },
+      {
+        "id": "master",
+        "type": "backend",
+        "label": {
+          "zh": "PTY master",
+          "en": "PTY master"
+        },
+        "description": {
+          "zh": "用于代理双向字节流。",
+          "en": "Proxies bidirectional bytes."
+        }
+      },
+      {
+        "id": "slave",
+        "type": "backend",
+        "label": {
+          "zh": "PTY slave",
+          "en": "PTY slave"
+        },
+        "description": {
+          "zh": "应用可观察终端语义。",
+          "en": "Exposes terminal semantics to applications."
+        }
+      },
+      {
+        "id": "shell",
+        "type": "external",
+        "label": {
+          "zh": "Shell / 应用",
+          "en": "Shell / application"
+        },
+        "description": {
+          "zh": "标准流连接 slave。",
+          "en": "Standard streams connect to slave."
+        }
+      }
+    ],
+    "edges": [
+      {
+        "from": "terminal",
+        "to": "master",
+        "label": {
+          "zh": "输入",
+          "en": "Input"
+        }
+      },
+      {
+        "from": "master",
+        "to": "slave",
+        "label": {
+          "zh": "行规程",
+          "en": "Line discipline"
+        }
+      },
+      {
+        "from": "slave",
+        "to": "shell",
+        "label": {
+          "zh": "stdin",
+          "en": "stdin"
+        }
+      }
+    ],
+    "steps": [
+      {
+        "focus": "terminal",
+        "text": {
+          "zh": "用户输入字符。",
+          "en": "User enters characters."
+        }
+      },
+      {
+        "focus": "master",
+        "text": {
+          "zh": "模拟器向 master 写入。",
+          "en": "Emulator writes to master."
+        }
+      },
+      {
+        "focus": "slave",
+        "text": {
+          "zh": "终端驱动按 termios 处理字符。",
+          "en": "Driver processes characters according to termios."
+        }
+      },
+      {
+        "focus": "shell",
+        "text": {
+          "zh": "应用读取 stdin；输出沿反方向返回。",
+          "en": "Application reads stdin; output returns in the opposite direction."
+        }
+      }
+    ]
+  },
+  {
+    "id": "storage",
+    "title": {
+      "zh": "日志提交与可重建索引",
+      "en": "Log commit and rebuildable index"
+    },
+    "nodes": [
+      {
+        "id": "app",
+        "type": "frontend",
+        "label": {
+          "zh": "写请求",
+          "en": "Write request"
+        },
+        "description": {
+          "zh": "携带 key/value。",
+          "en": "Carries key/value."
+        }
+      },
+      {
+        "id": "log",
+        "type": "database",
+        "label": {
+          "zh": "持久日志",
+          "en": "Durable log"
+        },
+        "description": {
+          "zh": "记录长度、校验和、提交边界。",
+          "en": "Records length, checksum and commit boundaries."
+        }
+      },
+      {
+        "id": "index",
+        "type": "database",
+        "label": {
+          "zh": "索引",
+          "en": "Index"
+        },
+        "description": {
+          "zh": "由已提交记录派生。",
+          "en": "Derived from committed records."
+        }
+      },
+      {
+        "id": "read",
+        "type": "backend",
+        "label": {
+          "zh": "读取",
+          "en": "Read"
+        },
+        "description": {
+          "zh": "根据索引查询已提交记录。",
+          "en": "Uses index to look up committed records."
+        }
+      }
+    ],
+    "edges": [
+      {
+        "from": "app",
+        "to": "log",
+        "label": {
+          "zh": "追加并提交",
+          "en": "Append + commit"
+        }
+      },
+      {
+        "from": "log",
+        "to": "index",
+        "label": {
+          "zh": "更新 / 重放",
+          "en": "Update / replay"
+        }
+      },
+      {
+        "from": "index",
+        "to": "read",
+        "label": {
+          "zh": "查找位置",
+          "en": "Locate"
+        }
+      }
+    ],
+    "steps": [
+      {
+        "focus": "app",
+        "text": {
+          "zh": "验证键值和长度上限。",
+          "en": "Validate key/value and size bounds."
+        }
+      },
+      {
+        "focus": "log",
+        "text": {
+          "zh": "追加日志，按协议同步并确认提交点。",
+          "en": "Append log, sync per protocol and establish commit point."
+        }
+      },
+      {
+        "focus": "index",
+        "text": {
+          "zh": "更新派生索引；崩溃后可重建。",
+          "en": "Update derived index; rebuild after crash."
+        }
+      },
+      {
+        "focus": "read",
+        "text": {
+          "zh": "读操作仅观察协议允许的已提交数据。",
+          "en": "Read observes committed data allowed by protocol."
+        }
+      }
+    ]
+  },
+  {
+    "id": "spool",
+    "title": {
+      "zh": "可靠任务的提交与处理",
+      "en": "Durable job submission and processing"
+    },
+    "nodes": [
+      {
+        "id": "client",
+        "type": "frontend",
+        "label": {
+          "zh": "客户端",
+          "en": "Client"
+        },
+        "description": {
+          "zh": "提交带唯一标识的作业。",
+          "en": "Submits job with unique identifier."
+        }
+      },
+      {
+        "id": "spool",
+        "type": "database",
+        "label": {
+          "zh": "持久队列",
+          "en": "Durable spool"
+        },
+        "description": {
+          "zh": "原子发布和恢复状态。",
+          "en": "Atomically publishes and recovers state."
+        }
+      },
+      {
+        "id": "worker",
+        "type": "backend",
+        "label": {
+          "zh": "Worker",
+          "en": "Worker"
+        },
+        "description": {
+          "zh": "领取任务并执行有界重试。",
+          "en": "Claims jobs and performs bounded retries."
+        }
+      },
+      {
+        "id": "printer",
+        "type": "external",
+        "label": {
+          "zh": "远端打印服务",
+          "en": "Remote print service"
+        },
+        "description": {
+          "zh": "外部副作用与结果可能不确定。",
+          "en": "External side effects and uncertain outcomes."
+        }
+      }
+    ],
+    "edges": [
+      {
+        "from": "client",
+        "to": "spool",
+        "label": {
+          "zh": "持久提交",
+          "en": "Persist job"
+        }
+      },
+      {
+        "from": "spool",
+        "to": "worker",
+        "label": {
+          "zh": "领取",
+          "en": "Claim"
+        }
+      },
+      {
+        "from": "worker",
+        "to": "printer",
+        "label": {
+          "zh": "IPP 请求",
+          "en": "IPP request"
+        }
+      }
+    ],
+    "steps": [
+      {
+        "focus": "client",
+        "text": {
+          "zh": "提交任务并生成幂等标识。",
+          "en": "Submit job with an idempotency identifier."
+        }
+      },
+      {
+        "focus": "spool",
+        "text": {
+          "zh": "持久化数据后发布 ready。",
+          "en": "Persist data then publish ready."
+        }
+      },
+      {
+        "focus": "worker",
+        "text": {
+          "zh": "领取，记录执行状态及重试次数。",
+          "en": "Claim and record state and attempts."
+        }
+      },
+      {
+        "focus": "printer",
+        "text": {
+          "zh": "处理成功或不确定结果；必要时查询并协调。",
+          "en": "Handle success or uncertainty; query and reconcile when needed."
+        }
+      }
+    ]
+  }
+]
