@@ -1,0 +1,59 @@
+name: Build and deploy UNIX Systems Lab
+on:
+  push:
+    branches: [master]
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Validate curriculum and JavaScript
+        run: |
+          node --check docs/app.js
+          node scripts/check.mjs
+      - name: Get pinned Archify
+        uses: actions/checkout@v4
+        with:
+          repository: tt-a1i/archify
+          ref: b42e7d7fd769f47159b5894609b25201b4ce6064
+          path: .vendor/archify
+          persist-credentials: false
+      - name: Generate and validate native maps
+        id: maps
+        continue-on-error: true
+        run: ARCHIFY_CLI="$PWD/.vendor/archify/archify/bin/archify.mjs" node scripts/build-archify.mjs
+      - name: Archive diagram evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: archify-build-evidence
+          path: build/archify/
+          if-no-files-found: warn
+      - name: Report map status
+        if: steps.maps.outcome == 'failure'
+        run: echo "::warning::Some native Archify diagrams did not pass. Only validated maps are linked."
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: docs
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy
+        id: deployment
+        uses: actions/deploy-pages@v4
