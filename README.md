@@ -8,7 +8,7 @@ An independent bilingual UNIX/POSIX systems programming companion aligned with A
 
 ## Features / 功能
 
-21 learning topics; 42 self-check questions; 21 terminal labs and challenges; four capstones; 13 click-through mechanism maps; nine deterministic browser models; Chinese/English, light/dark, search, progress and review. Standard and modern reference links open separately. Study records are local to the browser.
+21 learning topics; 101 API contract groups; 21 diagnostic drills; 42 self-check questions; 21 terminal labs and challenges; 12 standalone C examples; four capstones; 13 click-through mechanism maps; nine deterministic browser models; Chinese/English, light/dark, search, progress and review. Standard and modern reference links open separately. Study records are local to the browser.
 
 ## Local / 本地访问
 
@@ -22,6 +22,7 @@ Validate:
 
     node --check docs/app.js
     node scripts/check.mjs
+    sh scripts/check-examples.sh
 
 Native Archify build (requires Node and supported Chrome/Chromium):
 

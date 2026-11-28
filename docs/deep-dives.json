@@ -1,0 +1,1003 @@
+[
+  {
+    "id": "01",
+    "contracts": [
+      {
+        "api": "read / write",
+        "body": {
+          "zh": "返回 ssize_t；先判断失败，再判断 0 与短传输。系统调用错误通常用 errno，不能把字节数和布尔值混用。",
+          "en": "Return ssize_t; check failure first, then zero and short transfer. Syscall errors commonly use errno; do not treat a byte count as a boolean."
+        }
+      },
+      {
+        "api": "getpid / getuid / geteuid",
+        "body": {
+          "zh": "PID 是当前进程标识；real UID 表示身份来源，effective UID 通常参与访问检查。不要把 PID 或路径名当授权凭据。",
+          "en": "PID identifies the process; real UID represents identity origin, effective UID commonly participates in access checks. Do not treat PID or path as authorization."
+        }
+      },
+      {
+        "api": "perror / strerror",
+        "body": {
+          "zh": "只有已知调用失败时解释对应 errno；清理操作可能覆盖 errno。多线程环境注意 strerror 的实现与生命周期。",
+          "en": "Interpret errno only after a documented failure; cleanup may overwrite it. In threaded code consider strerror implementation and lifetime."
+        }
+      },
+      {
+        "api": "clock_gettime",
+        "body": {
+          "zh": "CLOCK_REALTIME 用日历时间，CLOCK_MONOTONIC 用时间间隔。比较 timespec 时规范化纳秒。",
+          "en": "CLOCK_REALTIME is calendar time, CLOCK_MONOTONIC elapsed time. Normalize nanoseconds in timespec arithmetic."
+        }
+      }
+    ],
+    "case": {
+      "zh": "程序打印错误日志却显示 Success，可能原因是什么？",
+      "en": "A program prints an error log saying Success. Why?"
+    },
+    "answer": {
+      "zh": "错误返回与 errno 可能来自不同调用，或该接口直接返回错误码（例如 pthread）。在失败点保存对应错误码，按接口契约格式化。",
+      "en": "The error and errno may come from different calls, or the API may return the error directly (e.g. pthread). Capture the correct code at failure and format it according to the API contract."
+    },
+    "example": "01-observe.c"
+  },
+  {
+    "id": "02",
+    "contracts": [
+      {
+        "api": "_POSIX_C_SOURCE",
+        "body": {
+          "zh": "在任何系统头文件之前定义；影响头文件暴露的声明，不会让运行时内核自动支持新能力。",
+          "en": "Define before any system header. It changes visible declarations; it does not magically add kernel support."
+        }
+      },
+      {
+        "api": "sysconf / pathconf / fpathconf",
+        "body": {
+          "zh": "调用前 errno=0；返回 -1 且 errno 非零代表失败，否则可能表示无限制或不确定。区分每进程、每文件系统和每路径限制。",
+          "en": "Clear errno before calling. -1 with nonzero errno is failure; otherwise the limit may be indeterminate or unlimited. Distinguish process, filesystem and path limits."
+        }
+      },
+      {
+        "api": "getconf",
+        "body": {
+          "zh": "命令行查询标准限制，适合部署检查；不代表程序执行中永远不变。",
+          "en": "CLI lookup of standard limits is useful for deployment checks, not proof that they never change at runtime."
+        }
+      },
+      {
+        "api": "off_t / ssize_t / mode_t",
+        "body": {
+          "zh": "offset、signed count、permission bits 是不同契约；转换前检查符号及范围。64 位平台不代表所有整数类型都是 64 位。",
+          "en": "Offset, signed count and permission bits are distinct contracts; check sign/range before conversion. A 64-bit platform does not imply all integer types are 64-bit."
+        }
+      }
+    ],
+    "case": {
+      "zh": "为 Linux 和 macOS 共同实现文件监控，能否把 inotify 放进公共核心？",
+      "en": "Can inotify live in the portable core of a Linux/macOS file watcher?"
+    },
+    "answer": {
+      "zh": "不能把 Linux 扩展作为通用假设；抽象事件订阅、溢出及重新扫描语义，Linux 用 inotify，macOS 可用 kqueue/FSEvents，并设计可降级实现。",
+      "en": "Do not assume a Linux extension. Abstract subscription, overflow and rescan semantics, implement inotify on Linux, kqueue/FSEvents on macOS and define a fallback."
+    },
+    "example": null
+  },
+  {
+    "id": "03",
+    "contracts": [
+      {
+        "api": "open / openat / creat",
+        "body": {
+          "zh": "创建时需要 mode 参数；用 O_EXCL|O_CREAT 防止竞争创建，用 O_CLOEXEC 防止并发 fork/exec 时泄漏。dirfd 相对打开有助于限制路径解析。",
+          "en": "Creation requires a mode argument. O_EXCL|O_CREAT prevents competing creation, O_CLOEXEC prevents descriptor leaks across concurrent fork/exec. Relative dirfd opens help control resolution."
+        }
+      },
+      {
+        "api": "read / write / pread / pwrite",
+        "body": {
+          "zh": "read 与 write 可能短传输；EINTR 需按已传输字节语义处理；pread/pwrite 给出显式偏移，不改变 OFD offset。",
+          "en": "read/write can transfer partially; handle EINTR according to bytes transferred. pread/pwrite specify an offset without changing the OFD offset."
+        }
+      },
+      {
+        "api": "lseek",
+        "body": {
+          "zh": "可移动到文件末尾之后；后续写入可能产生空洞。pipe/socket 等不可 seek 对象通常返回 ESPIPE。",
+          "en": "Can move beyond EOF; a later write may create a hole. Pipes and sockets generally fail with ESPIPE."
+        }
+      },
+      {
+        "api": "dup / dup2 / fcntl",
+        "body": {
+          "zh": "dup2 原子地替换目标 fd（特殊情况 old==new）；F_GETFL/F_SETFL 操作 OFD 状态，F_GETFD/F_SETFD 操作 fd 标志。",
+          "en": "dup2 atomically replaces its target (special case old==new); F_GETFL/F_SETFL access OFD status, F_GETFD/F_SETFD descriptor flags."
+        }
+      },
+      {
+        "api": "fsync / fdatasync / sync",
+        "body": {
+          "zh": "fsync 针对文件，fdatasync 尽量只同步数据与必要元数据；sync 范围更广。持久化名字更新时考虑目录同步。",
+          "en": "fsync targets a file; fdatasync focuses on data and necessary metadata; sync is broader. Consider directory synchronization for durable name changes."
+        }
+      }
+    ],
+    "case": {
+      "zh": "两个线程分别调用 lseek(fd, 0) 和 read(fd,...)，为什么偶发读错位置？",
+      "en": "Why can two threads calling lseek(fd,0) and read(fd,...) intermittently read the wrong position?"
+    },
+    "answer": {
+      "zh": "lseek 与 read 不是一项原子操作，其他线程可移动共享 OFD 偏移；用 pread 或锁保护完整组合。",
+      "en": "lseek plus read is not atomic; another thread may move the shared OFD offset. Use pread or lock the whole sequence."
+    },
+    "example": "03-copy.c"
+  },
+  {
+    "id": "04",
+    "contracts": [
+      {
+        "api": "stat / lstat / fstatat",
+        "body": {
+          "zh": "stat 默认跟随符号链接；fstatat 可相对目录 fd 并使用 AT_SYMLINK_NOFOLLOW；对已打开对象使用 fstat 避免再次解析名字。",
+          "en": "stat normally follows symlinks; fstatat supports dirfd-relative lookup and AT_SYMLINK_NOFOLLOW; fstat avoids resolving a name again."
+        }
+      },
+      {
+        "api": "umask / chmod / chown",
+        "body": {
+          "zh": "umask 是进程创建屏蔽字；chmod 修改权限；chown 受权限限制并可能清除 set-ID 位。不要在多线程中临时切换 umask 作为线程局部配置。",
+          "en": "umask is a process creation mask; chmod changes mode; chown requires authorization and may clear set-ID bits. Do not treat temporary umask changes as thread-local."
+        }
+      },
+      {
+        "api": "link / unlink / rename / symlink",
+        "body": {
+          "zh": "link 增加名字，unlink 删除名字，rename 在同文件系统提供名字原子替换。readlink 不保证 NUL 终止，须根据返回长度处理。",
+          "en": "link adds a name, unlink removes one, rename atomically replaces a name on a filesystem. readlink does not guarantee NUL termination; use its returned length."
+        }
+      },
+      {
+        "api": "opendir / readdir / closedir",
+        "body": {
+          "zh": "readdir 返回 NULL 可表示结束或失败；提前清 errno。复制需要保留的名称，不依赖 d_type 对所有文件系统有效。",
+          "en": "NULL from readdir may mean EOF or failure; clear errno first. Copy retained names; d_type is not supported by all filesystems."
+        }
+      },
+      {
+        "api": "ftruncate / utimensat / mkdirat",
+        "body": {
+          "zh": "改变长度可能使 mmap 访问失效；utimensat 修改时间；mkdirat 依目录 fd 创建子目录。",
+          "en": "Changing length can invalidate mmap accesses; utimensat sets timestamps; mkdirat creates a subdirectory relative to a directory fd."
+        }
+      }
+    ],
+    "case": {
+      "zh": "用户删除运行中的日志文件，磁盘空间却不释放，为什么？",
+      "en": "A running log file is deleted, but disk space does not return. Why?"
+    },
+    "answer": {
+      "zh": "进程仍持有打开引用。检查进程的 fd、让服务重开日志或正常退出，避免直接粗暴地清除活跃数据。",
+      "en": "The process still owns an open reference. Inspect descriptors and arrange a log reopen or normal shutdown instead of blindly destroying active data."
+    },
+    "example": "04-inspect.c"
+  },
+  {
+    "id": "05",
+    "contracts": [
+      {
+        "api": "fopen / fdopen / fclose",
+        "body": {
+          "zh": "fopen 模式影响读写、截断或追加；fdopen 不复制 fd。fclose 要检查返回值，尤其是缓冲写入的最后错误。",
+          "en": "fopen modes affect access, truncation and append; fdopen does not duplicate its fd. Check fclose, particularly final buffered write errors."
+        }
+      },
+      {
+        "api": "setvbuf / fflush",
+        "body": {
+          "zh": "setvbuf 应在流建立后、其他 I/O 前设置；fflush 推出用户态缓冲，不能保证持久化。",
+          "en": "Call setvbuf after opening and before other I/O; fflush drains userspace buffers, not necessarily durable storage."
+        }
+      },
+      {
+        "api": "fgetc / fgets / getline",
+        "body": {
+          "zh": "fgetc 返回 int；fgets 读取有界字符串；getline 管理动态缓冲并返回长度，二进制 NUL 不适合仅靠 strlen 判断。",
+          "en": "fgetc returns int; fgets reads bounded strings; getline manages dynamic buffers and returns lengths, so strlen alone is insufficient with embedded NUL."
+        }
+      },
+      {
+        "api": "fread / fwrite / ferror / feof",
+        "body": {
+          "zh": "返回元素个数；读取完成后才根据 feof/ferror 区分短读原因。不要 while(!feof(stream))。",
+          "en": "Return element counts. Inspect feof/ferror after an attempted read, not via while(!feof(stream))."
+        }
+      },
+      {
+        "api": "snprintf / mkstemp / open_memstream",
+        "body": {
+          "zh": "检查 snprintf 返回值是否达到容量；mkstemp 安全独占创建；open_memstream 的缓冲指针和大小在刷新/关闭时更新。",
+          "en": "Check snprintf return against capacity. mkstemp creates exclusively; open_memstream updates buffer pointer and size on flush/close."
+        }
+      }
+    ],
+    "case": {
+      "zh": "重定向日志后程序崩溃，最后几行没写入。fsync 是否能解决所有丢失？",
+      "en": "A redirected log loses its final lines on crash. Does fsync alone fix it?"
+    },
+    "answer": {
+      "zh": "如果数据还在 stdio 缓冲，fsync 看不到它；正常路径先 fflush、检查，再 fsync。异常终止可能发生在两者之前，需按日志可靠性要求选择策略。",
+      "en": "If bytes remain in stdio, fsync cannot see them; on normal paths flush and check, then fsync. Crashes may occur earlier, so choose a policy matching log durability needs."
+    },
+    "example": "05-lines.c"
+  },
+  {
+    "id": "06",
+    "contracts": [
+      {
+        "api": "getpwnam_r / getpwuid_r",
+        "body": {
+          "zh": "返回错误码；返回 0 但 result==NULL 表示无记录；ERANGE 需要增大缓冲区，限制最大分配。",
+          "en": "Return an error code. Zero with result==NULL means no record; ERANGE requires growing the buffer with a reasonable allocation cap."
+        }
+      },
+      {
+        "api": "getgrgid_r / getgroups",
+        "body": {
+          "zh": "组数据库的成员信息不等于当前进程凭据；getgroups(0,NULL) 可查询组数，随后分配。",
+          "en": "Group database membership differs from live credentials; getgroups(0,NULL) can obtain the group count before allocation."
+        }
+      },
+      {
+        "api": "uname / gethostname",
+        "body": {
+          "zh": "系统身份用于诊断而非安全身份；hostname 可能截断，确保结果有终止符。",
+          "en": "System identity is diagnostic, not security identity; hostname may truncate, so ensure termination."
+        }
+      },
+      {
+        "api": "gmtime_r / localtime_r / strftime / mktime",
+        "body": {
+          "zh": "保存 UTC 时间点并在显示层转换；本地日历在 DST 转换时可歧义。strftime 需要容量检查。",
+          "en": "Store UTC instants and convert for display; local times can be ambiguous at DST transitions. Check strftime capacity."
+        }
+      }
+    ],
+    "case": {
+      "zh": "用户组数据库显示用户已退出某组，为什么进程仍有该组权限？",
+      "en": "The user database says a user left a group. Why can the process still have that group's access?"
+    },
+    "answer": {
+      "zh": "运行中的进程凭据可能仍包含登录时建立的附加组。数据库修改与进程凭据更新并非同一事件，应重新建立会话或受控变更凭据。",
+      "en": "Live process credentials may retain supplementary groups from login. Database changes do not automatically rewrite credentials; establish a new session or controlled credential update."
+    },
+    "example": "06-account.c"
+  },
+  {
+    "id": "07",
+    "contracts": [
+      {
+        "api": "atexit / exit / _Exit / _exit",
+        "body": {
+          "zh": "exit 执行正常清理，_Exit/_exit 不调用 atexit 和 stdio 清理。fork 后子进程 exec 失败常用 _exit。",
+          "en": "exit runs normal cleanup; _Exit/_exit skip atexit and stdio cleanup. Use _exit on a forked child's exec failure."
+        }
+      },
+      {
+        "api": "malloc / calloc / realloc / free",
+        "body": {
+          "zh": "检查乘法溢出；calloc 清零字节，未必是所有类型的语义零值；realloc 用临时指针，free 后不要访问。",
+          "en": "Check multiplication overflow; calloc zeroes bytes, not necessarily every type's semantic zero. Use a temporary realloc pointer; do not access after free."
+        }
+      },
+      {
+        "api": "getenv / setenv / unsetenv",
+        "body": {
+          "zh": "环境字符串是进程范围状态；从 getenv 得到的指针可能失效，修改环境前复制必要内容。",
+          "en": "Environment is process-wide state; getenv pointers can be invalidated, so copy retained values before mutation."
+        }
+      },
+      {
+        "api": "setjmp / longjmp",
+        "body": {
+          "zh": "不能跳到已返回的函数栈帧；不执行普通清理。信号上下文要考虑 sigsetjmp/siglongjmp 的掩码语义。",
+          "en": "Never jump to a returned frame. Normal cleanup does not run. Signal contexts require attention to sigsetjmp/siglongjmp mask semantics."
+        }
+      },
+      {
+        "api": "getrlimit / setrlimit",
+        "body": {
+          "zh": "soft limit 是当前生效值，hard limit 通常限制非特权进程提高 soft limit；资源用尽时按接口契约失败。",
+          "en": "Soft limit is effective; hard limit usually bounds nonprivileged increases. Resource exhaustion fails according to the API contract."
+        }
+      }
+    ],
+    "case": {
+      "zh": "进程中途达到 RLIMIT_NOFILE 后如何维持服务稳定？",
+      "en": "How can a service stay stable after hitting RLIMIT_NOFILE?"
+    },
+    "answer": {
+      "zh": "处理 EMFILE，停止接收或降速，确保正常关闭已有连接，监控 fd 使用，避免无限重试和泄漏；可预留应急 fd 处理拒绝连接。",
+      "en": "Handle EMFILE, stop or slow acceptance, close existing connections correctly, monitor fds and avoid unbounded retries or leaks; a reserve descriptor can support emergency rejection."
+    },
+    "example": null
+  },
+  {
+    "id": "08",
+    "contracts": [
+      {
+        "api": "fork / vfork / posix_spawn",
+        "body": {
+          "zh": "fork 返回两次；vfork 子进程限制严格，尤其不能在 exec/_exit 前随意修改共享环境；posix_spawn 支持文件动作和属性。",
+          "en": "fork returns in two processes; vfork imposes strict child restrictions, especially before exec/_exit. posix_spawn offers file actions and attributes."
+        }
+      },
+      {
+        "api": "execve / execvp / execl",
+        "body": {
+          "zh": "execve 显式 argv/envp，execvp 用 PATH；成功不返回。禁止将不可信输入拼接进 shell 命令。",
+          "en": "execve takes explicit argv/envp, execvp uses PATH; success never returns. Do not concatenate untrusted input into shell commands."
+        }
+      },
+      {
+        "api": "waitpid / waitid",
+        "body": {
+          "zh": "waitpid 返回 PID、0（WNOHANG 无状态）或 -1；用状态宏解析。waitid 可用 siginfo_t 描述事件。",
+          "en": "waitpid returns PID, 0 (no event with WNOHANG), or -1; decode with status macros. waitid reports events via siginfo_t."
+        }
+      },
+      {
+        "api": "setuid / seteuid / setgid",
+        "body": {
+          "zh": "真实、有效和保存身份的转换规则依权限与平台而异；降权必须检查每一步并处理补充组。",
+          "en": "Real/effective/saved ID transitions depend on authorization and platform; check every privilege-drop step, including supplementary groups."
+        }
+      },
+      {
+        "api": "nice / getpriority / times",
+        "body": {
+          "zh": "nice/priority 影响调度权重而非实时保证；getpriority 返回 -1 可能是合法值，检查 errno；times 给 CPU 时间。",
+          "en": "nice/priority affect scheduling weight, not real-time guarantees. -1 from getpriority may be valid; check errno. times reports CPU time."
+        }
+      }
+    ],
+    "case": {
+      "zh": "父进程需要精确区分子进程 exec 失败与程序自身 exit(127)，怎么做？",
+      "en": "How can a parent distinguish exec failure from the new program itself exiting 127?"
+    },
+    "answer": {
+      "zh": "创建 CLOEXEC 错误管道；子进程 exec 失败时写 errno 后 _exit；成功 exec 自动关闭写端，父进程读取 EOF。仍要 wait 回收。",
+      "en": "Use a CLOEXEC error pipe; on exec failure the child writes errno then _exit; successful exec closes the writer, so parent sees EOF. Still reap the child."
+    },
+    "example": "08-exec-error.c"
+  },
+  {
+    "id": "09",
+    "contracts": [
+      {
+        "api": "getpgrp / getpgid / setpgid",
+        "body": {
+          "zh": "进程组标识用于作业和组信号；父/子可协调 setpgid 缩小创建阶段竞态。",
+          "en": "Group identifiers drive jobs and group signals; parent/child can coordinate setpgid to reduce creation races."
+        }
+      },
+      {
+        "api": "setsid / getsid",
+        "body": {
+          "zh": "setsid 建立新会话与进程组并脱离控制终端，组长调用失败。",
+          "en": "setsid creates a new session and group, without a controlling terminal; it fails for group leaders."
+        }
+      },
+      {
+        "api": "tcgetpgrp / tcsetpgrp",
+        "body": {
+          "zh": "查询/设置控制终端前台组；目标须在适当会话，后台调用可能触发 SIGTTOU。",
+          "en": "Get/set foreground group of the controlling terminal; target must belong to the appropriate session; background calls can trigger SIGTTOU."
+        }
+      },
+      {
+        "api": "waitpid WUNTRACED / WCONTINUED",
+        "body": {
+          "zh": "作业控制不仅关心退出，也关心停止与继续。终端前台恢复应与状态变化协调。",
+          "en": "Job control tracks stop and continue as well as exit. Restore terminal foreground ownership in coordination with state changes."
+        }
+      }
+    ],
+    "case": {
+      "zh": "shell 启动一条 pipeline，只给第一个 PID 发 SIGINT，为什么后续进程仍运行？",
+      "en": "Why do later pipeline processes survive when the shell sends SIGINT only to the first PID?"
+    },
+    "answer": {
+      "zh": "单个 PID 不代表完整作业；应把管道成员置于同一进程组，使用终端前台组信号或向指定 PGID 发信号，同时避免命中 shell 自身。",
+      "en": "A PID is not the entire job. Group pipeline members and use terminal foreground-group signals or signal the designated PGID, avoiding the shell itself."
+    },
+    "example": null
+  },
+  {
+    "id": "10",
+    "contracts": [
+      {
+        "api": "sigaction",
+        "body": {
+          "zh": "明确 handler、sa_mask、sa_flags；不要依赖历史 signal() 的不同行为。SIGKILL/SIGSTOP 无法修改处置。",
+          "en": "Specify handler, sa_mask and sa_flags explicitly; avoid historic signal() differences. SIGKILL/SIGSTOP dispositions cannot be changed."
+        }
+      },
+      {
+        "api": "sigprocmask / pthread_sigmask / sigpending",
+        "body": {
+          "zh": "掩码控制交付而非产生；多线程应使用 pthread_sigmask。sigpending 查询当前挂起状态。",
+          "en": "Masks control delivery, not generation; use pthread_sigmask with threads. sigpending reports pending signals."
+        }
+      },
+      {
+        "api": "kill / raise / alarm",
+        "body": {
+          "zh": "kill 可对单 PID 或进程组发送，参数语义要准确；raise 向调用者发信号；alarm 是进程级定时资源。",
+          "en": "kill can target PID or group; understand argument semantics. raise signals the caller; alarm is a process-wide timer resource."
+        }
+      },
+      {
+        "api": "sigsuspend / sigwait / sigtimedwait",
+        "body": {
+          "zh": "sigsuspend 原子更换掩码并等待 handler；sigwait 同步消费预先屏蔽信号；超时语义详见 sigtimedwait。",
+          "en": "sigsuspend atomically replaces mask and waits for a handler; sigwait consumes blocked signals synchronously; sigtimedwait defines timeout semantics."
+        }
+      },
+      {
+        "api": "sigsetjmp / siglongjmp / SA_RESTART",
+        "body": {
+          "zh": "信号跳转需考虑掩码与被中断函数状态；SA_RESTART 不能代替所有 EINTR 处理。",
+          "en": "Signal jumps need mask and interrupted-function state care; SA_RESTART does not replace all EINTR handling."
+        }
+      }
+    ],
+    "case": {
+      "zh": "程序判断 done==0 后执行 pause，SIGTERM 已在两步之间到达，为什么永久睡眠？",
+      "en": "A program checks done==0 then calls pause; SIGTERM arrives between the two. Why can it sleep forever?"
+    },
+    "answer": {
+      "zh": "检查与等待之间有竞态。先屏蔽目标信号，检查条件，再用 sigsuspend 原子解除屏蔽并等待，或者用 sigwait 处理。",
+      "en": "There is a race between the check and wait. Block the signal, check the predicate, then use sigsuspend to atomically unblock and wait, or use sigwait."
+    },
+    "example": null
+  },
+  {
+    "id": "11",
+    "contracts": [
+      {
+        "api": "pthread_create / pthread_join / pthread_detach",
+        "body": {
+          "zh": "检查返回错误码；线程参数必须存活到读取完成；joinable 线程需 join 或 detach 以回收资源。",
+          "en": "Check direct error codes; argument storage must live until read; joinable threads require join or detach to reclaim resources."
+        }
+      },
+      {
+        "api": "pthread_mutex_lock / unlock",
+        "body": {
+          "zh": "保护共享不变量，确保每条错误路径释放锁；避免锁内执行无界 I/O。不同锁按固定顺序获取。",
+          "en": "Protect shared invariants and unlock on every error path; avoid unbounded I/O under a lock. Acquire locks in a fixed order."
+        }
+      },
+      {
+        "api": "pthread_cond_wait / timedwait",
+        "body": {
+          "zh": "持锁检查谓词，循环等待；超时也是状态而非保证谓词为假。使用一致时钟构造绝对期限。",
+          "en": "Check predicates under lock and loop around wait. Timeout is a status, not proof the predicate is false. Use a consistent clock for deadlines."
+        }
+      },
+      {
+        "api": "pthread_rwlock / spinlock / barrier",
+        "body": {
+          "zh": "读写锁适合部分读多写少情景；spinlock 不能替代可阻塞锁；barrier 固定参与者数量，支持程度依系统。",
+          "en": "rwlocks can help some read-heavy cases; spinlocks do not replace blocking locks; barriers synchronize a fixed number of participants, with platform support differences."
+        }
+      }
+    ],
+    "case": {
+      "zh": "多个消费者被 broadcast 唤醒，为什么仍可能从空队列取值？",
+      "en": "Several consumers wake from broadcast. Why might one still dequeue from an empty queue?"
+    },
+    "answer": {
+      "zh": "其他消费者可能在本线程重新获取 mutex 前已消费完数据，或有虚假唤醒；使用 while (empty && !closed) 等待，重新检查谓词。",
+      "en": "Another consumer may drain the queue before this thread reacquires the mutex, or wakeups may be spurious. Wait in while(empty && !closed) and recheck."
+    },
+    "example": "11-queue.c"
+  },
+  {
+    "id": "12",
+    "contracts": [
+      {
+        "api": "pthread_attr_init / setstacksize / destroy",
+        "body": {
+          "zh": "初始化属性、设置足够栈空间，创建后销毁属性对象不会停止线程；避免依赖固定默认栈。",
+          "en": "Initialize attributes, choose sufficient stack size; destroying attributes after creation does not stop the thread. Do not rely on a fixed default stack."
+        }
+      },
+      {
+        "api": "pthread_mutexattr_settype / setpshared / setrobust",
+        "body": {
+          "zh": "属性改变行为与错误语义；robust 锁 EOWNERDEAD 表示已取得锁但必须修复受保护状态。支持程度依系统。",
+          "en": "Attributes change behavior and errors; EOWNERDEAD from a robust mutex means lock acquired but protected state needs repair. Support varies."
+        }
+      },
+      {
+        "api": "pthread_key_create / setspecific",
+        "body": {
+          "zh": "key 属于进程，value 属于线程；析构规则有限制，显式所有权更容易推理。",
+          "en": "Keys are process-wide, values thread-specific. Destructor rules have limits; explicit ownership is often easier to reason about."
+        }
+      },
+      {
+        "api": "pthread_cancel / cleanup handlers",
+        "body": {
+          "zh": "取消是请求；默认延迟取消；清理 handler 在取消等指定路径调用。首选合作式关闭。",
+          "en": "Cancellation is a request, deferred by default; cleanup handlers run on cancellation and specified paths. Prefer cooperative shutdown."
+        }
+      },
+      {
+        "api": "pthread_atfork / pthread_sigmask",
+        "body": {
+          "zh": "atfork 可协调部分锁，但无法一般性修复第三方库状态；fork 后尽快 exec。线程创建前设置屏蔽，专用线程 sigwait。",
+          "en": "atfork can coordinate some locks but cannot generally fix third-party library state; exec promptly after fork. Block before spawning threads and use a dedicated sigwait thread."
+        }
+      }
+    ],
+    "case": {
+      "zh": "主线程关闭一个 fd，另一个线程仍在使用同一个数字，为什么可能写到完全不同的文件？",
+      "en": "Why can a thread write to a different file after another thread closes the same numeric fd?"
+    },
+    "answer": {
+      "zh": "fd 是可复用的索引。关闭后另一 open 可能重用该数字；要使用所有权或引用计数协议，确保所有使用者退出后才关闭。",
+      "en": "An fd is a reusable index. Another open may reuse it. Use ownership or reference-counting so closure occurs only after users are done."
+    },
+    "example": null
+  },
+  {
+    "id": "13",
+    "contracts": [
+      {
+        "api": "setsid / chdir / umask",
+        "body": {
+          "zh": "传统 daemon 明确会话、工作目录与创建权限；监督器模式通常在前台运行，不需要双重 fork。",
+          "en": "Traditional daemon setup establishes session, cwd and creation permissions; supervised foreground mode usually needs no double-fork."
+        }
+      },
+      {
+        "api": "close / FD_CLOEXEC",
+        "body": {
+          "zh": "服务应明确保留描述符集合；继承 fd 可能泄漏权限或让 pipe 永不 EOF。",
+          "en": "Define the service's retained descriptors; inherited fds can leak capabilities or prevent pipe EOF."
+        }
+      },
+      {
+        "api": "openlog / syslog / closelog",
+        "body": {
+          "zh": "选择 facility/priority，避免把不可信字符串直接当格式字符串。监督器可采集 stderr/stdout。",
+          "en": "Choose facility/priority; do not use untrusted strings as format strings. Supervisors can collect stderr/stdout."
+        }
+      },
+      {
+        "api": "fcntl lock / flock",
+        "body": {
+          "zh": "锁的所有权、跨 fork/close 生命周期和平台语义不同；单实例要持有锁，不仅检查文件是否存在。",
+          "en": "Ownership and lifetime across fork/close vary by lock type and platform. Single-instance enforcement requires holding a lock, not merely checking a file."
+        }
+      },
+      {
+        "api": "SIGTERM / readiness",
+        "body": {
+          "zh": "停止接收、排空工作、关闭资源；定义有限期限及退出码。就绪检查证明服务能工作，而非 PID 存在。",
+          "en": "Stop acceptance, drain work and close resources; define a deadline and exit code. Readiness proves ability to serve, not PID existence."
+        }
+      }
+    ],
+    "case": {
+      "zh": "服务重启后立刻被负载均衡器流量击穿。应该改哪个契约？",
+      "en": "A restarted service is immediately overwhelmed by load-balancer traffic. Which contract should change?"
+    },
+    "answer": {
+      "zh": "区分启动、就绪和健康；依赖连接及状态恢复完成前不宣告 ready，限制并发和排队，终止时先撤销就绪再排空。",
+      "en": "Separate startup, readiness and health; do not report ready before dependencies and recovery complete. Bound concurrency/queues, withdraw readiness before drain."
+    },
+    "example": null
+  },
+  {
+    "id": "14",
+    "contracts": [
+      {
+        "api": "fcntl O_NONBLOCK",
+        "body": {
+          "zh": "先读取原状态再设置标志；该标志属于 OFD，dup 后共享。EAGAIN 不是永久失败。",
+          "en": "Read existing status flags before changing them; O_NONBLOCK belongs to the OFD and is shared by dup. EAGAIN is not permanent failure."
+        }
+      },
+      {
+        "api": "select / pselect / poll / ppoll",
+        "body": {
+          "zh": "select 会修改 fd_set；pselect/ppoll 可把信号掩码变化与等待组合。poll 通过 revents 返回就绪与错误。",
+          "en": "select modifies fd_sets; pselect/ppoll combine mask changes with waits. poll reports readiness and errors via revents."
+        }
+      },
+      {
+        "api": "epoll / kqueue",
+        "body": {
+          "zh": "平台专有事件后端。edge-triggered 读取到 EAGAIN，注意 fd 生命周期及公平性；不能把事件当数据量。",
+          "en": "Platform-specific event backends. Drain edge-triggered operations to EAGAIN, track fd lifetimes and fairness; events are not byte counts."
+        }
+      },
+      {
+        "api": "fcntl record locks",
+        "body": {
+          "zh": "F_SETLK 非阻塞尝试，F_SETLKW 可等待；记录锁的范围、所有权和关闭行为要读平台手册。",
+          "en": "F_SETLK attempts nonblocking, F_SETLKW can wait. Read platform contracts for range, ownership and close behavior."
+        }
+      },
+      {
+        "api": "mmap / munmap / msync",
+        "body": {
+          "zh": "检查 MAP_FAILED，不是 NULL。偏移满足页对齐要求，映射长度与文件实际大小有不同边界。",
+          "en": "Check MAP_FAILED, not NULL. Offset must satisfy page alignment; mapping length and underlying file size have distinct bounds."
+        }
+      },
+      {
+        "api": "readv / writev / aio_*",
+        "body": {
+          "zh": "iovec 是分散/聚集 I/O，仍可能短传输；AIO 是完成式，需管理请求缓冲生命周期并获取完成状态。",
+          "en": "iovec is scatter/gather I/O, still subject to partial transfer. AIO is completion-oriented; preserve request buffers and retrieve completion."
+        }
+      }
+    ],
+    "case": {
+      "zh": "边缘触发 epoll 每次事件只读一次，为什么连接可能永远不再收到通知？",
+      "en": "Why might an edge-triggered epoll connection stop notifying if each event performs only one read?"
+    },
+    "answer": {
+      "zh": "缓冲可能仍有未读数据，没有新边沿；在非阻塞模式下持续读到 EAGAIN，或安排用户态再次调度，同时限制单连接工作量。",
+      "en": "Unread bytes may remain with no new edge. Drain nonblocking reads to EAGAIN or schedule remaining work in userspace, with per-connection work bounds."
+    },
+    "example": "14-nonblock.c"
+  },
+  {
+    "id": "15",
+    "contracts": [
+      {
+        "api": "pipe / mkfifo",
+        "body": {
+          "zh": "pipe 是匿名字节流；FIFO 通过路径命名，打开顺序可能阻塞。创建后关闭未使用端以保证 EOF。",
+          "en": "pipe is anonymous byte stream; FIFO is path-named and open order may block. Close unused ends for EOF."
+        }
+      },
+      {
+        "api": "popen / pclose",
+        "body": {
+          "zh": "由 shell 解释命令，避免不可信输入；pclose 收集命令终止状态，不能只看输出。",
+          "en": "Commands are shell interpreted; avoid untrusted input. pclose obtains termination status, not just output."
+        }
+      },
+      {
+        "api": "msgget / msgsnd / msgrcv",
+        "body": {
+          "zh": "System V 队列有消息类型、长度与权限；阻塞和移除时错误需明确。",
+          "en": "System V queues have message types, lengths and permissions; define blocking and removal errors."
+        }
+      },
+      {
+        "api": "semget / semop / sem_wait / sem_post",
+        "body": {
+          "zh": "System V 与 POSIX 两套信号量接口不同；计数资源许可，不自动保证共享结构的一致性。",
+          "en": "System V and POSIX semaphore APIs differ. Count permits; they do not automatically guarantee shared-data consistency."
+        }
+      },
+      {
+        "api": "shmget / shmat / shmctl / shm_open",
+        "body": {
+          "zh": "System V 与 POSIX 共享内存生命周期不同；POSIX shm_open 后设尺寸并 mmap，关闭/解除链接按所有权设计。",
+          "en": "System V and POSIX shared-memory lifetimes differ; after POSIX shm_open set size and mmap, then design close/unlink ownership."
+        }
+      },
+      {
+        "api": "mq_open / mq_send / mq_receive",
+        "body": {
+          "zh": "POSIX 消息队列保留消息边界与优先级；部分平台不支持，限制尺寸和队列容量。",
+          "en": "POSIX message queues preserve message boundaries and priorities; some platforms lack them, and size/capacity are limited."
+        }
+      }
+    ],
+    "case": {
+      "zh": "父子进程使用管道，子进程退出后父进程仍阻塞读，如何定位？",
+      "en": "A parent remains blocked reading a pipe after the child exits. How to diagnose?"
+    },
+    "answer": {
+      "zh": "寻找仍持有写端的进程，包括父进程或 exec 后继承的后代；关闭所有不用的写 fd，使用 CLOEXEC 并等待缓冲耗尽。",
+      "en": "Find remaining writers, including the parent or descendants inheriting fds across exec. Close unused writers, set CLOEXEC and wait for the buffer to drain."
+    },
+    "example": null
+  },
+  {
+    "id": "16",
+    "contracts": [
+      {
+        "api": "socket / getaddrinfo / freeaddrinfo",
+        "body": {
+          "zh": "按 addrinfo 列表尝试，区分 EAI_* 与 errno；地址结构不能假定只有 IPv4。",
+          "en": "Iterate addrinfo candidates; distinguish EAI_* from errno. Do not assume only IPv4 addresses."
+        }
+      },
+      {
+        "api": "bind / listen / accept",
+        "body": {
+          "zh": "listen backlog 不等于最大并发数；accept 返回独立连接 fd。CLOEXEC 与 nonblocking 的原子设定接口依平台。",
+          "en": "listen backlog is not max concurrency; accept returns a separate connected fd. Atomic CLOEXEC/nonblocking creation varies by platform."
+        }
+      },
+      {
+        "api": "connect / getsockopt(SO_ERROR)",
+        "body": {
+          "zh": "非阻塞 EINPROGRESS 后等待可写，再读取 SO_ERROR；成功和失败都可能就绪。",
+          "en": "After nonblocking EINPROGRESS, wait for writability then read SO_ERROR; readiness can signal either success or failure."
+        }
+      },
+      {
+        "api": "send / recv / shutdown",
+        "body": {
+          "zh": "处理部分传输、EINTR、EAGAIN 和对端关闭；TCP recv 0 表示发送半部有序关闭，不能用数据报同样解释。",
+          "en": "Handle partial transfer, EINTR, EAGAIN and peer closure; TCP recv zero is orderly send-side shutdown, not the same interpretation for datagrams."
+        }
+      },
+      {
+        "api": "setsockopt / SIGPIPE",
+        "body": {
+          "zh": "选项依协议；SO_REUSEADDR 不保证任意共享端口。写入关闭连接可能 SIGPIPE/EPIPE，需配置适当策略。",
+          "en": "Options depend on protocol; SO_REUSEADDR is not arbitrary port sharing. Writing a closed connection may cause SIGPIPE/EPIPE; set an appropriate policy."
+        }
+      }
+    ],
+    "case": {
+      "zh": "一个服务把 recv 返回的内容直接 JSON.parse，测试通过但生产失败，为什么？",
+      "en": "A server JSON-parses each recv result. Tests pass but production fails. Why?"
+    },
+    "answer": {
+      "zh": "TCP 只有有序字节流，没有消息边界。定义长度前缀或可靠分隔符，保留未完成帧、限制最大帧并处理多个帧。",
+      "en": "TCP is an ordered byte stream, not a message protocol. Define length framing or reliable delimiters, retain partial frames, cap size and handle multiple frames."
+    },
+    "example": "16-loopback.c"
+  },
+  {
+    "id": "17",
+    "contracts": [
+      {
+        "api": "socketpair / AF_UNIX",
+        "body": {
+          "zh": "socketpair 可免命名创建成对端点；路径型 socket 要限制目录权限，安全清理旧路径，Linux 抽象地址不可移植。",
+          "en": "socketpair creates unnamed connected endpoints. Path sockets require directory permissions and safe cleanup; Linux abstract addresses are nonportable."
+        }
+      },
+      {
+        "api": "sendmsg / recvmsg",
+        "body": {
+          "zh": "使用 msghdr 与 iovec，控制消息另存于 ancillary buffer。检查数据截断与控制消息截断。",
+          "en": "Use msghdr and iovec with a separate ancillary buffer; check payload and control truncation."
+        }
+      },
+      {
+        "api": "CMSG_SPACE / CMSG_LEN / SCM_RIGHTS",
+        "body": {
+          "zh": "CMSG_SPACE 为对齐后存储容量，CMSG_LEN 为消息长度；收到 fd 后验证类型、设置 CLOEXEC，并关闭不需要的引用。",
+          "en": "CMSG_SPACE gives aligned storage capacity, CMSG_LEN message length. Validate received fd type, set CLOEXEC and close unneeded references."
+        }
+      },
+      {
+        "api": "SO_PEERCRED / getpeereid",
+        "body": {
+          "zh": "平台提供不同可信对端身份接口；权限代理必须基于这些凭据和服务端策略，不信请求内 UID。",
+          "en": "Platforms expose different trusted peer identity APIs. Authorize using these and server policy, not a request-supplied UID."
+        }
+      },
+      {
+        "api": "openat / O_NOFOLLOW / openat2",
+        "body": {
+          "zh": "代理要限制可访问目录和类型，避免路径穿越；O_NOFOLLOW 仅处理最终组件，Linux openat2 提供更强解析约束。",
+          "en": "Brokers must restrict directories/types and prevent traversal. O_NOFOLLOW addresses only the final component; Linux openat2 offers stronger resolution constraints."
+        }
+      }
+    ],
+    "case": {
+      "zh": "接收的 fd 编号与发送者不同，是错误吗？",
+      "en": "The received fd number differs from the sender's. Is that an error?"
+    },
+    "answer": {
+      "zh": "不是，数字属于接收进程自己的表；真正传递的是内核引用。可以通过 fstat 或共享 offset 实验观察。",
+      "en": "No. The number belongs to the receiver's table; the kernel reference is transferred. Observe via fstat or shared-offset experiments."
+    },
+    "example": "17-fdpass.c"
+  },
+  {
+    "id": "18",
+    "contracts": [
+      {
+        "api": "tcgetattr / tcsetattr",
+        "body": {
+          "zh": "先保存原属性，修改副本。TCSANOW 立即，TCSADRAIN 等输出排空，TCSAFLUSH 还可能丢弃输入。",
+          "en": "Save original attributes and edit a copy. TCSANOW is immediate; TCSADRAIN waits for output; TCSAFLUSH can also discard input."
+        }
+      },
+      {
+        "api": "ICANON / ECHO / ISIG",
+        "body": {
+          "zh": "规范模式组织行输入，ECHO 控制回显，ISIG 控制信号字符。三者独立，不要把 raw 简化为只关闭回显。",
+          "en": "Canonical mode organizes line input, ECHO controls echo, ISIG signal characters. They are independent; raw is more than disabling echo."
+        }
+      },
+      {
+        "api": "VMIN / VTIME",
+        "body": {
+          "zh": "非规范模式决定 read 的最少字节和超时；四种组合不同；O_NONBLOCK 还可能改变行为。",
+          "en": "Noncanonical VMIN/VTIME set minimum bytes and timing; four combinations differ, and O_NONBLOCK may affect behavior."
+        }
+      },
+      {
+        "api": "tcdrain / tcflush / tcflow / cfsetispeed",
+        "body": {
+          "zh": "分别控制输出排空、丢弃队列、流控和串口速率。错误或硬件不支持要检查。",
+          "en": "Control output drain, queue discard, flow control and serial speed. Check errors and hardware support."
+        }
+      },
+      {
+        "api": "isatty / ttyname / TIOCGWINSZ",
+        "body": {
+          "zh": "判断终端身份，窗口尺寸是平台 ioctl 约定；SIGWINCH 通知变化。terminfo/curses 避免硬编码所有终端控制序列。",
+          "en": "Identify terminal status; window size is a platform ioctl convention and SIGWINCH signals changes. terminfo/curses avoid hardcoding every control sequence."
+        }
+      }
+    ],
+    "case": {
+      "zh": "程序异常退出后 terminal 输入不回显，为什么？",
+      "en": "After a program crashes the terminal no longer echoes input. Why?"
+    },
+    "answer": {
+      "zh": "终端属性属于设备状态而非应用私有变量。正常清理路径恢复 tcsetattr，异常时用户可执行 stty sane；SIGKILL 无法被应用捕获。",
+      "en": "Terminal attributes are device state, not private app variables. Restore with tcsetattr on normal cleanup; users can run stty sane after failure. SIGKILL cannot be caught."
+    },
+    "example": "18-termios.c"
+  },
+  {
+    "id": "19",
+    "contracts": [
+      {
+        "api": "posix_openpt / grantpt / unlockpt / ptsname",
+        "body": {
+          "zh": "按顺序打开 master、准备 slave 和取得名称；检查失败。非重入名称接口的结果可能失效。",
+          "en": "Open master, prepare/unlock slave and get its name in order; check failures. Non-reentrant name results may be invalidated."
+        }
+      },
+      {
+        "api": "openpty / forkpty",
+        "body": {
+          "zh": "BSD 派生便利接口，Linux 常需 libutil，支持程度因系统而异；仍需关闭未使用端。",
+          "en": "BSD-derived helpers; Linux often needs libutil, support varies. Close unused ends."
+        }
+      },
+      {
+        "api": "setsid / TIOCSCTTY / dup2",
+        "body": {
+          "zh": "子进程建立会话并按平台规则取得控制终端，将 slave 连接标准流。",
+          "en": "Child creates a session, acquires the controlling terminal per platform, and connects standard streams to slave."
+        }
+      },
+      {
+        "api": "poll / read / write / waitpid",
+        "body": {
+          "zh": "relay 同时转发两方向，处理 EOF/EIO、背压、窗口调整及子进程退出；避免等待顺序死锁。",
+          "en": "Relay both directions, handle EOF/EIO, backpressure, resize and child exit; avoid wait-order deadlocks."
+        }
+      }
+    ],
+    "case": {
+      "zh": "通过 pipe 启动交互式程序后没有提示符，用 PTY 是否可以解决？",
+      "en": "An interactive program launched through pipes shows no prompt. Can a PTY help?"
+    },
+    "answer": {
+      "zh": "可能。应用会根据 isatty 改变交互与缓冲；PTY 提供终端语义。但仍需正确处理回显、行规程、窗口大小和关闭。",
+      "en": "Possibly. Apps alter prompts and buffering based on isatty; PTY supplies terminal semantics. Still handle echo, line discipline, size and closure."
+    },
+    "example": null
+  },
+  {
+    "id": "20",
+    "contracts": [
+      {
+        "api": "pread / pwrite",
+        "body": {
+          "zh": "索引定位使用明确偏移，避免共享 offset 竞争；短读写要循环并区分截断与错误。",
+          "en": "Use explicit offsets for indexed access, avoiding shared offset races. Loop on partial transfers and distinguish truncation from errors."
+        }
+      },
+      {
+        "api": "fcntl / pthread mutex",
+        "body": {
+          "zh": "进程间与线程间同步作用域不同；定义锁顺序，保护索引和数据一致性。",
+          "en": "Process and thread synchronization have different scope; define ordering and protect index/data consistency."
+        }
+      },
+      {
+        "api": "fsync / rename",
+        "body": {
+          "zh": "数据同步、提交标记、目录同步组成协议；rename 原子性不等于持久化。",
+          "en": "Data sync, commit marker and directory sync form a protocol; atomic rename is not durability."
+        }
+      },
+      {
+        "api": "record format / checksum",
+        "body": {
+          "zh": "长度上限、字节序、版本与校验和必须稳定；checksum 可检测部分损坏但不是事务或加密认证。",
+          "en": "Specify length caps, byte order, versions and checksums. Checksums can detect some corruption but are not transactions or cryptographic authentication."
+        }
+      },
+      {
+        "api": "recovery / benchmark",
+        "body": {
+          "zh": "重放只接受完整已提交记录，索引可重建。测量同步策略、并发、数据分布和延迟百分位。",
+          "en": "Replay only complete committed records; rebuild indexes. Measure sync policy, concurrency, data distribution and latency percentiles."
+        }
+      }
+    ],
+    "case": {
+      "zh": "程序先更新索引再同步数据，崩溃后索引指向不存在的记录，如何修复？",
+      "en": "A program updates its index before syncing data. After a crash the index points to absent data. How to fix?"
+    },
+    "answer": {
+      "zh": "设计明确的提交顺序和可验证日志；索引只引用已提交数据或作为可重建缓存。恢复读取时校验记录边界。",
+      "en": "Define commit ordering and a verifiable log; index only committed data or make it rebuildable. Validate record boundaries during recovery."
+    },
+    "example": null
+  },
+  {
+    "id": "21",
+    "contracts": [
+      {
+        "api": "HTTP / IPP",
+        "body": {
+          "zh": "HTTP 传输成功、IPP 操作状态及打印作业状态是三层不同事实；解析每层返回。",
+          "en": "HTTP transport success, IPP operation status and print-job state are separate facts; parse each layer."
+        }
+      },
+      {
+        "api": "mkstemp / write / fsync / rename",
+        "body": {
+          "zh": "spool 使用独占临时文件、检查完整写入、同步后原子发布；路径与权限受服务控制。",
+          "en": "Use exclusive temporary spool files, check complete writes, sync then publish atomically; paths and permissions are service-controlled."
+        }
+      },
+      {
+        "api": "worker claim / bounded queue",
+        "body": {
+          "zh": "领取操作必须具备原子性或锁保护；队列限长、重试有限、状态版本明确。",
+          "en": "Claim must be atomic or lock-protected; bound queue size, retries and define state versions."
+        }
+      },
+      {
+        "api": "idempotency / reconciliation",
+        "body": {
+          "zh": "响应丢失代表不确定结果，不能仅根据本地 timeout 推断远端未执行；查询远端或协调状态。",
+          "en": "A lost response is uncertain, not proof the remote action failed. Query the remote or reconcile."
+        }
+      },
+      {
+        "api": "SIGTERM / observability",
+        "body": {
+          "zh": "停止接收、处理或保留运行中任务、记录状态并关闭；监控积压、失败、重试、时延。",
+          "en": "Stop acceptance, finish or preserve running work, persist state and close. Monitor backlog, failures, retries and latency."
+        }
+      }
+    ],
+    "case": {
+      "zh": "worker 发送作业后、本地记录成功前崩溃，如何保证恢复时不盲目重复提交？",
+      "en": "A worker crashes after sending a job but before recording success. How avoid blind duplicate submission on recovery?"
+    },
+    "answer": {
+      "zh": "持久化稳定作业标识和发送尝试状态；重启查询远端作业状态或采用远端支持的幂等机制，未知结果进入协调流程而非自动重试。",
+      "en": "Persist stable job identity and attempt state. Query remote status on restart or use remote-supported idempotency; send unknown outcomes to reconciliation rather than automatic retry."
+    },
+    "example": "21-publish.c"
+  }
+]
