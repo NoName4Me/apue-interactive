@@ -1,0 +1,1423 @@
+[
+  {
+    "id": "01-layers",
+    "chapter": "01",
+    "sections": "1.2, 1.11",
+    "title": {
+      "zh": "用户态、内核态与库",
+      "en": "Userspace, kernel and libraries"
+    },
+    "mechanism": {
+      "zh": "应用的虚拟地址空间不能直接读写内核对象。CPU 进入系统调用入口时切换权限，内核从寄存器读取参数并验证用户指针、权限和资源。返回时恢复用户态。libc 负责稳定的 C ABI、错误转换和封装，有的调用完全不经过内核，例如 strlen；printf 可能只修改用户态缓冲，write 则请求内核 I/O。一次模式切换不必切换进程，只有调度器选中其他线程时才发生任务切换。",
+      "en": "A process cannot directly access kernel objects. A syscall entry changes privilege; the kernel reads arguments from registers and checks user pointers, permissions and resources before returning to userspace. libc provides a C ABI, error conversion and wrappers. Some calls, such as strlen, never enter the kernel. printf may only update a buffer; write requests kernel I/O. A mode transition need not switch tasks; that requires scheduling a different thread."
+    },
+    "boundary": {
+      "zh": "不要根据函数名猜系统调用次数。Linux 上 clock_gettime 等可能借助 vDSO；同一程序的实际系统调用依 libc、架构与内核版本变化。",
+      "en": "Do not infer syscall counts from function names. Linux clock_gettime may use the vDSO; traces vary with libc, architecture and kernel version."
+    },
+    "exercise": {
+      "zh": "为什么一个循环执行一万次 strlen 不一定产生一万次系统调用？如何观察？",
+      "en": "Why need a loop of 10,000 strlen calls not produce 10,000 syscalls? How would you observe it?"
+    },
+    "solution": {
+      "zh": "strlen 只扫描当前地址空间的字节，不需向内核请求资源。编译器还可能消除循环；对不被优化掉的操作使用 strace，比较 syscall 统计，注意跟踪开销。",
+      "en": "strlen scans bytes in the current address space without requesting a kernel resource. The compiler may eliminate the loop too; trace an observable workload with strace and compare counts, accounting for tracing overhead."
+    },
+    "refs": [
+      "https://man7.org/linux/man-pages/man2/syscalls.2.html"
+    ],
+    "lab": "uname -a\n# Linux: inspect actual syscall traffic\nstrace -c /bin/echo hello"
+  },
+  {
+    "id": "01-login",
+    "chapter": "01",
+    "sections": "1.3, 1.8",
+    "title": {
+      "zh": "登录、凭据与命令解释器",
+      "en": "Login, credentials and shell"
+    },
+    "mechanism": {
+      "zh": "登录服务认证用户、建立会话并设置进程的用户/组凭据，再启动 shell。shell 解析命令、展开参数并设置重定向；内建命令可在自身进程执行，外部程序通常经 fork/exec 或 spawn 启动。子进程继承环境、当前目录和许多描述符。身份认证决定是谁，授权决定该主体能访问哪些资源；两者必须区分。",
+      "en": "A login service authenticates the user, establishes a session and credentials, then launches a shell. A shell parses commands, expands arguments and sets up redirection. Built-ins may run in the shell itself; external commands normally use fork/exec or spawn. Children inherit environment, cwd and many descriptors. Authentication establishes identity; authorization decides what resources it may access."
+    },
+    "boundary": {
+      "zh": "shell 的变量不是全部自动导出给子进程。环境中的 USER 或 HOME 是数据，不是可信凭据。",
+      "en": "Shell variables are not automatically all exported. USER and HOME are data, not trusted credentials."
+    },
+    "exercise": {
+      "zh": "为什么 cd 必须通常是 shell 内建命令？",
+      "en": "Why is cd normally a shell built-in?"
+    },
+    "solution": {
+      "zh": "目录是进程状态。若独立子进程调用 chdir，只会改变子进程的工作目录，不能改变父 shell 的 cwd。",
+      "en": "The working directory is process state. A child calling chdir changes its own cwd, not its parent shell's."
+    },
+    "refs": [
+      "https://pubs.opengroup.org/onlinepubs/9799919799/utilities/V3_chap02.html"
+    ],
+    "lab": "pwd\n( cd /; pwd )\npwd\nid"
+  },
+  {
+    "id": "01-namespace",
+    "chapter": "01",
+    "sections": "1.4",
+    "title": {
+      "zh": "路径、文件与命名空间",
+      "en": "Paths, files and namespaces"
+    },
+    "mechanism": {
+      "zh": "绝对路径从进程可见根目录开始，普通相对路径从 cwd 开始。内核逐组件遍历目录，根据名字找到对象，处理符号链接和挂载点，并检查搜索权限。文件内容与名字不是同一物体：一个文件可有多个硬链接，打开后即使名字被删除也可能继续访问。目录条目提供映射，inode 类对象保存元数据。",
+      "en": "Absolute paths start at the process-visible root; ordinary relative paths start at cwd. The kernel walks components, resolves directory names, symlinks and mounts, and checks search permission. File content is distinct from names: multiple hard links can exist and an open handle can survive name removal. Directory entries map names; inode-like objects hold metadata."
+    },
+    "boundary": {
+      "zh": "路径相等不保证同一对象，路径不同也可能指向同一 inode。不要把字符串前缀比较当作沙盒安全检查。",
+      "en": "Equal path strings do not guarantee the same object; distinct paths may name the same inode. Prefix checks are not a sandbox security boundary."
+    },
+    "exercise": {
+      "zh": "两个独立路径具有同一 st_dev 和 st_ino，这说明什么？",
+      "en": "What does equal st_dev and st_ino for two paths indicate?"
+    },
+    "solution": {
+      "zh": "在同一时刻的查询中，两者标识同一文件对象（可能经链接或路径别名）。仍需考虑对象删除后 inode 重用，不宜作为永久身份。",
+      "en": "At the time of lookup, they identify the same object, possibly through aliases. Inode numbers can be reused after reclamation, so this is not a permanent identity."
+    },
+    "refs": [
+      "https://man7.org/linux/man-pages/man7/path_resolution.7.html"
+    ],
+    "lab": "printf x > a\nln a b\nls -li a b"
+  },
+  {
+    "id": "01-streams",
+    "chapter": "01",
+    "sections": "1.5, 1.6",
+    "title": {
+      "zh": "标准流与进程组合",
+      "en": "Standard streams and process composition"
+    },
+    "mechanism": {
+      "zh": "shell 通常为程序提供 0、1、2 三个描述符。重定向改变这些整数引用的资源，而不必修改应用代码。管道把上游输出与下游输入连接起来；两进程并行执行，内核缓冲有限，满时可能阻塞。以字节流为契约的小程序可以组合，但须规定编码、消息边界和错误通道。",
+      "en": "A shell normally provides descriptors 0, 1 and 2. Redirection changes the resources those integers reference without changing app code. A pipeline connects producer output to consumer input; both may run concurrently and a bounded kernel buffer can block writers. Small byte-stream tools compose, but encoding, framing and error channels need contracts."
+    },
+    "boundary": {
+      "zh": "stdout 和 stderr 是独立描述符；2>&1 复制执行到该点时的 stdout 引用，重定向顺序有影响。",
+      "en": "stdout and stderr are separate descriptors; 2>&1 copies stdout's current reference at that point, so redirection order matters."
+    },
+    "exercise": {
+      "zh": "比较 `cmd >out 2>&1` 与 `cmd 2>&1 >out`，错误写到哪？",
+      "en": "Compare cmd >out 2>&1 with cmd 2>&1 >out. Where does stderr go?"
+    },
+    "solution": {
+      "zh": "前者先让 1 指向 out，再让 2 复制它；后者先复制旧 stdout，然后只改变 1，所以 2 仍指向旧目的地。",
+      "en": "The first redirects 1 to out then duplicates it to 2. The second duplicates the old stdout then changes only 1, so 2 still refers to the old destination."
+    },
+    "refs": [
+      "https://pubs.opengroup.org/onlinepubs/9799919799/utilities/V3_chap02.html"
+    ],
+    "lab": "sh -c 'echo out; echo err >&2' > one 2>&1\nsh -c 'echo out; echo err >&2' 2>&1 > two\ncat one two"
+  },
+  {
+    "id": "01-errors",
+    "chapter": "01",
+    "sections": "1.7",
+    "title": {
+      "zh": "返回值、errno 与错误传播",
+      "en": "Return values, errno and error propagation"
+    },
+    "mechanism": {
+      "zh": "首先阅读函数的返回契约。read/write 返回有符号字节数，open 返回非负 fd；失败时常为 -1 并设置 errno。pthread 系列通常直接返回错误号，getaddrinfo 返回 EAI_*。errno 是线程局部状态且成功调用不保证清零。捕获错误后再释放资源，必要时把原始错误传回上层，而不是让清理覆盖原因。",
+      "en": "Read the return contract first. read/write return signed counts, open a nonnegative fd; failure commonly gives -1 and sets errno. pthread APIs usually return an error number directly; getaddrinfo returns EAI_*. errno is thread-local and success need not clear it. Capture the error before cleanup and preserve the original cause across layers."
+    },
+    "boundary": {
+      "zh": "fd 0 是合法值，不能用 if(!fd) 判断失败。close 失败后的 fd 生命周期依系统契约，不要盲目重试。",
+      "en": "Descriptor 0 is valid; if(!fd) is not a failure test. Descriptor lifetime after close failure is platform-specific; do not blindly retry."
+    },
+    "exercise": {
+      "zh": "为什么先 perror 再打印 errno 可能记录不同错误？",
+      "en": "Why could perror followed by printing errno report different errors?"
+    },
+    "solution": {
+      "zh": "perror 和后续库调用可能改变 errno。失败点立即保存 int saved=errno，再用 strerror(saved) 或恢复 errno 后记录。",
+      "en": "Library calls including logging can change errno. Save int saved=errno immediately, then format saved or restore it for reporting."
+    },
+    "refs": [
+      "https://man7.org/linux/man-pages/man3/errno.3.html"
+    ],
+    "lab": null
+  },
+  {
+    "id": "01-signals",
+    "chapter": "01",
+    "sections": "1.9",
+    "title": {
+      "zh": "异步通知与终止状态",
+      "en": "Asynchronous notification and termination"
+    },
+    "mechanism": {
+      "zh": "信号是内核向进程或线程交付的事件，可能来自终端、其他进程或异常。处置可默认终止、忽略、停止或调用 handler；某些不可捕获。信号并不等同于消息队列：普通信号可能合并。父进程通过 wait 状态区分正常退出与信号终止。",
+      "en": "A signal is a kernel-delivered event from a terminal, another process or an exception. Dispositions may terminate, ignore, stop or invoke a handler; some cannot be caught. Ordinary signals can coalesce and are not a general message queue. A parent distinguishes normal exit from signal termination through wait status."
+    },
+    "boundary": {
+      "zh": "kill 发送信号不必杀死进程。权限检查仍适用；kill(pid,0) 只检查是否可能发送，不证明应用健康。",
+      "en": "kill sends a signal; it need not terminate. Permission checks apply; kill(pid,0) probes signalability, not app health."
+    },
+    "exercise": {
+      "zh": "Ctrl-C 中断的是整个终端还是前台作业？",
+      "en": "Does Ctrl-C interrupt the whole terminal or its foreground job?"
+    },
+    "solution": {
+      "zh": "终端驱动通常向当前前台进程组发送 SIGINT，shell 和后台作业是否收到取决于它们是否属于该组。",
+      "en": "The terminal driver normally sends SIGINT to the foreground process group. The shell and background jobs receive it only if they are in that group."
+    },
+    "refs": [
+      "https://man7.org/linux/man-pages/man7/signal.7.html"
+    ],
+    "lab": "sleep 10 & p=$!\nkill -TERM \"$p\"\nwait \"$p\" || printf 'status=%s\\n' \"$?\""
+  },
+  {
+    "id": "01-time",
+    "chapter": "01",
+    "sections": "1.10",
+    "title": {
+      "zh": "三种时间的用途",
+      "en": "Three kinds of time"
+    },
+    "mechanism": {
+      "zh": "墙钟表达现实日历，可因校时而跳变；单调时钟用来测量持续时间和构造超时；CPU 时间统计实际运行占用，阻塞等待不计入 CPU 时间。time 返回日历秒，clock_gettime 可选择时钟并提供更细粒度。进程时间还可通过 times/getrusage 获取用户态、内核态时间。",
+      "en": "Wall time represents calendar time and may jump during clock adjustments. Monotonic clocks measure durations and deadlines. CPU time counts execution, excluding blocking waits. time gives calendar seconds, clock_gettime selects a clock and fine resolution, and times/getrusage expose user/system CPU time."
+    },
+    "boundary": {
+      "zh": "精度与分辨率不是同义词。单调钟也不必包含系统休眠时间，具体 clock ID 依平台。",
+      "en": "Precision and resolution differ. A monotonic clock need not include suspend time; clock IDs are platform-specific."
+    },
+    "exercise": {
+      "zh": "执行 sleep 1，墙钟经过约一秒，CPU 时间是否也增加一秒？",
+      "en": "Does sleep 1 increase CPU time by about one second?"
+    },
+    "solution": {
+      "zh": "不会。线程主要阻塞，实际 CPU 工作只包括启动、系统调用与结束。测延迟和成本需分开记录 elapsed 与 CPU 时间。",
+      "en": "No. The thread is mostly blocked; CPU work is startup, syscalls and exit. Measure elapsed and CPU time separately."
+    },
+    "refs": [
+      "https://man7.org/linux/man-pages/man2/clock_gettime.2.html"
+    ],
+    "lab": "time sleep 1"
+  },
+  {
+    "id": "02-standards",
+    "chapter": "02",
+    "sections": "2.2, 2.4, 2.9",
+    "title": {
+      "zh": "语言标准与系统接口的层次",
+      "en": "Language and operating-system standards"
+    },
+    "mechanism": {
+      "zh": "ISO C 定义语言与标准库，例如 malloc 和 stdio。POSIX 定义进程、线程、文件、信号等跨系统接口。SUS 包含 POSIX 并规定 XSI 扩展及符合性要求；认证与某个系统实现不是同一概念。历史 FIPS 151-2 体现曾经的政府采购标准背景，不是当前应用接口的优先依据。开发时先选目标标准再决定扩展。",
+      "en": "ISO C defines language and standard libraries such as malloc and stdio. POSIX specifies portable process, thread, file and signal interfaces. SUS incorporates POSIX and XSI requirements; certification is distinct from an implementation. Historical FIPS 151-2 reflects past procurement standards, not the primary modern API target. Choose a target contract before extensions."
+    },
+    "boundary": {
+      "zh": "接口同名不保证所有选项可用。标准文本、实现手册、运行时探测共同决定能力。",
+      "en": "An identical name does not imply all options are supported. Standards, implementation manuals and runtime probes determine capabilities."
+    },
+    "exercise": {
+      "zh": "Linux 程序可以调用 epoll，是否说明 epoll 属于 POSIX？",
+      "en": "Does epoll being available on Linux make it a POSIX interface?"
+    },
+    "solution": {
+      "zh": "不是。Linux 实现 POSIX 的大量接口，同时提供专有扩展。使用 epoll 时应有条件编译和可移植后端。",
+      "en": "No. Linux implements many POSIX APIs and adds extensions. Isolate epoll behind conditional compilation and a portable backend."
+    },
+    "refs": [
+      "https://pubs.opengroup.org/onlinepubs/9799919799/"
+    ],
+    "lab": null
+  },
+  {
+    "id": "02-families",
+    "chapter": "02",
+    "sections": "2.3",
+    "title": {
+      "zh": "UNIX 家族与实现差异",
+      "en": "UNIX families and implementation differences"
+    },
+    "mechanism": {
+      "zh": "System V 与 BSD 传统影响了进程、终端、网络和 IPC 接口。FreeBSD 是 BSD 系统，Linux 使用独立内核与用户空间生态，macOS 的 Darwin/XNU 结合 Mach 和 BSD 成分，Solaris 具有 System V 血统。不同实现可能遵守相同标准却有完全不同的内核对象布局和诊断工具。",
+      "en": "System V and BSD traditions shaped process, terminal, network and IPC APIs. FreeBSD is BSD-derived; Linux has its own kernel and userspace ecosystem; macOS Darwin/XNU combines Mach and BSD elements; Solaris has System V ancestry. Implementations can follow a common standard while using very different internal objects and diagnostic tools."
+    },
+    "boundary": {
+      "zh": "APUE 中旧平台版本的对照是历史资料。不要把旧版测试结果当作现代平台的能力保证。",
+      "en": "Old platform-version comparisons in APUE are historical. Do not treat them as guarantees of modern capability."
+    },
+    "exercise": {
+      "zh": "为什么同样的 POSIX read 在 macOS 上不能直接用 Linux /proc 观察？",
+      "en": "Why can't a POSIX read on macOS be inspected directly with Linux /proc?"
+    },
+    "solution": {
+      "zh": "POSIX 约定 read 语义，并未规定 /proc 布局。内核与观测接口属于实现细节，需选择平台原生工具。",
+      "en": "POSIX specifies read behavior, not /proc layout. Kernel and observation APIs are implementation details; use native tools."
+    },
+    "refs": [
+      "https://docs.freebsd.org/en/books/handbook/"
+    ],
+    "lab": "uname -s\nuname -r\ngetconf _POSIX_VERSION"
+  },
+  {
+    "id": "02-limits",
+    "chapter": "02",
+    "sections": "2.5",
+    "title": {
+      "zh": "编译期常量与运行期限制",
+      "en": "Compile-time constants and runtime limits"
+    },
+    "mechanism": {
+      "zh": "limits.h 的常量描述 C 类型或实现可保证的限制；POSIX 的 _POSIX_* 最低值不是当前实际容量。sysconf 查询系统或进程相关值，pathconf 查询给定路径的限制，fpathconf 根据 fd 查询。描述符上限与文件名长度来自不同作用域。运行中资源还可受 rlimit、文件系统与容器限制。",
+      "en": "limits.h constants describe C types or guaranteed implementation limits. POSIX _POSIX_* minima are not the current capacities. sysconf queries system/process values, pathconf path-specific constraints, and fpathconf uses an fd. Descriptor counts and filename lengths have different scopes. Runtime limits may also come from rlimits, filesystems and containers."
+    },
+    "boundary": {
+      "zh": "硬编码 PATH_MAX 会导致截断或错误拒绝；分配和 API 设计应允许动态长度，限制恶意超大输入。",
+      "en": "Hardcoded PATH_MAX can truncate or reject valid paths; use dynamic lengths and bound maliciously large input."
+    },
+    "exercise": {
+      "zh": "为什么不同挂载点的 NAME_MAX 可能不同？",
+      "en": "Why may NAME_MAX differ between mounts?"
+    },
+    "solution": {
+      "zh": "名字由对应文件系统解释，格式、编码和实现不同。pathconf 应针对实际目标路径；不能用启动时的一个全局值替代所有路径。",
+      "en": "Each filesystem interprets names with its own format and implementation. Query the actual target path; one startup value cannot stand for all mounts."
+    },
+    "refs": [
+      "https://man7.org/linux/man-pages/man3/pathconf.3.html"
+    ],
+    "lab": "getconf NAME_MAX .\ngetconf OPEN_MAX\ngetconf PAGESIZE"
+  },
+  {
+    "id": "02-indeterminate",
+    "chapter": "02",
+    "sections": "2.5.4, 2.5.5",
+    "title": {
+      "zh": "不确定的限制值",
+      "en": "Indeterminate limit values"
+    },
+    "mechanism": {
+      "zh": "sysconf/pathconf 的 -1 有两种语义：失败，或此项没有确定上限。调用前将 errno 清零，返回 -1 后查看 errno，不能只根据负值报错。若上限不可得，应实现合理的应用上限、逐步分配或流式处理；不可把无限解释为可一次分配任意内存。",
+      "en": "sysconf/pathconf can return -1 for failure or an indeterminate limit. Clear errno before calling and inspect it after -1 rather than reporting all negative results as errors. If a limit is unknown, use application bounds, incremental allocation or streaming; unlimited does not mean arbitrary memory allocation will succeed."
+    },
+    "boundary": {
+      "zh": "不同查询项的含义要看具体手册；对 sysconf 的缓存仅在契约允许的范围内使用。",
+      "en": "Read the item-specific contract; cache sysconf results only where the contract permits."
+    },
+    "exercise": {
+      "zh": "getconf 返回 undefined 时如何安全读取一行任意长度文本？",
+      "en": "How can you safely read a line of arbitrary length when getconf reports undefined?"
+    },
+    "solution": {
+      "zh": "使用 getline 或逐块读取；限制业务允许的最大输入，检查分配失败与溢出，不依赖固定栈缓冲。",
+      "en": "Use getline or chunked reads; bound business input, check allocation failure and overflow, and avoid fixed stack buffers."
+    },
+    "refs": [
+      "https://man7.org/linux/man-pages/man3/sysconf.3.html"
+    ],
+    "lab": null
+  },
+  {
+    "id": "02-feature",
+    "chapter": "02",
+    "sections": "2.6, 2.7",
+    "title": {
+      "zh": "特性宏、可选能力与探测",
+      "en": "Feature macros and capability probes"
+    },
+    "mechanism": {
+      "zh": "特性测试宏控制编译器看到哪些声明；应在系统头文件之前设置，例如 _POSIX_C_SOURCE=200809L。标准的可选能力可用 _POSIX_* 与 sysconf 探测。编译成功仅说明头文件和链接符号满足要求，不证明目标内核、沙盒或权限允许调用。",
+      "en": "Feature-test macros select declarations visible to the compiler; define them before headers, e.g. _POSIX_C_SOURCE=200809L. Probe optional standard capabilities via _POSIX_* and sysconf. Successful compilation only proves header and linker availability, not support or permission in the target kernel or sandbox."
+    },
+    "boundary": {
+      "zh": "不要无条件把 _GNU_SOURCE 放进所有模块；把专有接口集中到适配层，按实际错误处理 ENOSYS、ENOTSUP 或权限拒绝。",
+      "en": "Do not indiscriminately enable _GNU_SOURCE everywhere; isolate extensions and handle actual errors such as ENOSYS, ENOTSUP or permission denial."
+    },
+    "exercise": {
+      "zh": "编译时能找到一个新系统调用，容器运行时返回 ENOSYS，设计如何降级？",
+      "en": "A new syscall compiles but returns ENOSYS in a container. How should you fall back?"
+    },
+    "solution": {
+      "zh": "将能力选择和调用封装起来，按语义等价的旧接口降级；若安全保证无法保持，则显式失败而不是不安全地退化。",
+      "en": "Encapsulate capability selection and invocation, fall back to semantically equivalent older APIs. Fail explicitly if security guarantees cannot be maintained."
+    },
+    "refs": [
+      "https://man7.org/linux/man-pages/man7/feature_test_macros.7.html"
+    ],
+    "lab": null
+  },
+  {
+    "id": "02-types",
+    "chapter": "02",
+    "sections": "2.8",
+    "title": {
+      "zh": "系统类型与 ABI 边界",
+      "en": "System types and ABI boundaries"
+    },
+    "mechanism": {
+      "zh": "ssize_t 能表示负错误与正字节数，size_t 表示对象大小，off_t 表示文件偏移，pid_t 与 uid_t 表示不同身份。ABI 决定宽度、对齐和调用约定。将负 ssize_t 转为 size_t 会形成巨大无符号值；格式化时使用匹配转换说明或 intmax_t 与 inttypes.h。跨网络或磁盘不要直接传输 ABI 相关结构。",
+      "en": "ssize_t represents negative failure and positive byte counts; size_t object sizes; off_t file offsets; pid_t and uid_t different identities. ABI determines width, alignment and calling conventions. Casting a negative ssize_t to size_t produces a large unsigned value. Use matching format specifiers or intmax_t/inttypes.h. Do not transmit ABI-dependent structs to disk/network directly."
+    },
+    "boundary": {
+      "zh": "64 位机器不保证 long 在所有 ABI 中为 64 位。序列化定义固定宽度、字节序、版本和边界。",
+      "en": "A 64-bit machine does not guarantee long is 64-bit under every ABI. Serialization needs fixed widths, endianness, versions and bounds."
+    },
+    "exercise": {
+      "zh": "read 失败返回 -1，size_t n=read(...) 后 `if(n<0)` 会怎样？",
+      "en": "read returns -1; what happens with size_t n=read(...) then if(n<0)?"
+    },
+    "solution": {
+      "zh": "n 是无符号类型，比较不可能成立；继续处理会造成越界。先保存 ssize_t，检查负值，再转换正数。",
+      "en": "n is unsigned and cannot compare below zero. Continuing can cause out-of-bounds access. Store ssize_t, check negativity, then convert the positive count."
+    },
+    "refs": [
+      "https://pubs.opengroup.org/onlinepubs/9799919799/basedefs/sys_types.h.html"
+    ],
+    "lab": null
+  },
+  {
+    "id": "02-portable",
+    "chapter": "02",
+    "sections": "2.3–2.9",
+    "title": {
+      "zh": "可移植后端与兼容性测试",
+      "en": "Portable backends and compatibility testing"
+    },
+    "mechanism": {
+      "zh": "将业务语义与 OS 机制拆开：定义事件注册、取消、读写就绪和错误等统一契约，基于 poll 提供通用后端，再实现 Linux epoll 和 BSD/macOS kqueue。每个后端必须保持关闭、fd 复用和边缘触发等差异下的正确性。测试既应包含编译矩阵，也应包含在各系统真实执行行为。",
+      "en": "Separate application semantics from OS mechanism: define registration, cancellation, readiness and errors; provide a poll backend and epoll/kqueue optimizations. Each backend must remain correct under differences in closure, fd reuse and trigger modes. Test both compilation and real behavior on each system."
+    },
+    "boundary": {
+      "zh": "不应该假装所有扩展具有相同的语义。接口必须明确其最低公共保证，以及额外能力何时可见。",
+      "en": "Do not pretend extensions have identical semantics. Define the common guarantee and explicitly expose additional capabilities."
+    },
+    "exercise": {
+      "zh": "如果 kqueue 支持一种额外事件而 poll 不支持，公共接口怎么设计？",
+      "en": "If kqueue supports an extra event absent from poll, how should the common API be designed?"
+    },
+    "solution": {
+      "zh": "定义基础接口和可选 capability；需要扩展时显式探测或选择平台实现，缺失时返回可解释错误，避免默默丢失事件。",
+      "en": "Define a baseline interface plus optional capability; explicitly probe or choose a backend. Report understandable failure rather than silently dropping events."
+    },
+    "refs": [
+      "https://pubs.opengroup.org/onlinepubs/9799919799/functions/poll.html"
+    ],
+    "lab": null
+  },
+  {
+    "id": "03-open",
+    "chapter": "03",
+    "sections": "3.2–3.5, 3.16",
+    "title": {
+      "zh": "描述符分配与打开文件",
+      "en": "Descriptor allocation and opening files"
+    },
+    "mechanism": {
+      "zh": "open 返回当前进程中可用的最低非负描述符（典型标准契约），创建一个新的打开文件描述，关联底层对象。O_RDONLY/O_WRONLY/O_RDWR 决定访问模式，O_CREAT 需要 mode，O_TRUNC 会改变文件内容，O_EXCL 与 O_CREAT 组合提供竞争创建保护。openat 以目录 fd 为基准，减少对全局 cwd 的依赖。creat 等价于特定 open 标志组合。",
+      "en": "open returns the lowest available nonnegative descriptor, creates an open file description and associates it with the object. O_RDONLY/O_WRONLY/O_RDWR choose access; O_CREAT needs mode; O_TRUNC changes contents; O_CREAT|O_EXCL protects competing creation. openat uses a directory fd, avoiding reliance on global cwd. creat is a specific open flag combination."
+    },
+    "boundary": {
+      "zh": "close 只释放这个 fd 引用，不必销毁对象。Linux /dev/fd 等路径设施不能当作所有 UNIX 的统一机制。O_CLOEXEC 防止无意继承。",
+      "en": "close releases one fd reference, not necessarily the object. Linux /dev/fd-like facilities are not universal. O_CLOEXEC prevents unintended inheritance."
+    },
+    "exercise": {
+      "zh": "先关闭 stdin 再 open 一个文件，返回 0 是否合法？",
+      "en": "After closing stdin, can open validly return 0?"
+    },
+    "solution": {
+      "zh": "是。0 只是整数槽位，关闭后可复用。检查 fd<0 而不是 fd==0。",
+      "en": "Yes. Zero is just an integer slot that can be reused. Check fd<0, not fd==0."
+    },
+    "refs": [
+      "https://man7.org/linux/man-pages/man2/open.2.html"
+    ],
+    "lab": null
+  },
+  {
+    "id": "03-offset",
+    "chapter": "03",
+    "sections": "3.6, 3.10, 3.12",
+    "title": {
+      "zh": "打开文件表与共享偏移",
+      "en": "Open file table and shared offsets"
+    },
+    "mechanism": {
+      "zh": "资源模型有三个层次：进程 fd 条目（含 FD_CLOEXEC）、打开文件描述 OFD（含 offset 与状态标志）、文件对象（含 inode 数据和元信息）。dup 和 fork 创建新引用，通常共享 OFD；分别 open 创建独立 OFD。lseek 更新 OFD 偏移，读写推进偏移；pread/pwrite 用显式位置而不改变当前偏移。",
+      "en": "Three layers matter: per-process descriptor entry (FD_CLOEXEC), open file description/OFD (offset and status flags), and file object (inode data/metadata). dup and fork add references, often sharing the OFD; independent opens create independent OFDs. lseek changes the OFD offset, reads/writes advance it; pread/pwrite specify a position without moving it."
+    },
+    "boundary": {
+      "zh": "pipe、FIFO、socket 通常不可 seek，失败 ESPIPE。lseek 到 EOF 之后不直接扩展文件，后续写入才可能创建稀疏洞。",
+      "en": "Pipes, FIFOs and sockets usually cannot seek (ESPIPE). Seeking past EOF alone does not extend a file; a later write may create a sparse hole."
+    },
+    "exercise": {
+      "zh": "文件 ABCDEF，fd 3 偏移 1；fd 4=dup(3)，fd 5 独立 open。read(4,2) 后 read(3,1)、read(5,1) 分别是什么？",
+      "en": "For ABCDEF, fd 3 offset=1; fd 4=dup(3), fd 5 independently opened. After read(4,2), what do read(3,1) and read(5,1) return?"
+    },
+    "solution": {
+      "zh": "fd4 读 BC，共享偏移变 3；fd3 读 D；fd5 从独立偏移 0 读 A。",
+      "en": "fd4 reads BC, shared offset becomes 3; fd3 reads D; fd5 reads A at its independent offset 0."
+    },
+    "refs": [
+      "https://man7.org/linux/man-pages/man2/dup.2.html"
+    ],
+    "lab": null
+  },
+  {
+    "id": "03-transfer",
+    "chapter": "03",
+    "sections": "3.7, 3.8",
+    "title": {
+      "zh": "短读写、EOF 与 EINTR",
+      "en": "Partial transfers, EOF and EINTR"
+    },
+    "mechanism": {
+      "zh": "read 请求 n 字节，返回值表示实际传输；正值少于 n 并非失败，0 在非零长度的常规流读取表示 EOF。write 同样可能只接受一部分。可靠循环用已传输计数推进指针，剩余量递减。若 -1/EINTR 且没有字节传输则重试；若非阻塞 EAGAIN 则登记就绪，不能无限忙循环。",
+      "en": "read asks for n bytes and returns the transferred count. A positive short result is not failure; zero on a nonzero regular-stream read means EOF. write can also accept part of a buffer. A reliable loop advances by the transferred count and reduces remaining bytes. Retry -1/EINTR when no bytes transferred; on nonblocking EAGAIN wait for readiness, not busy-loop."
+    },
+    "boundary": {
+      "zh": "read(fd,buf,0) 的 0 不证明 EOF。对消息型 socket 和特殊设备应阅读各自契约。部分写成功后重发整个缓冲会重复数据。",
+      "en": "A zero-length read returning zero does not prove EOF. Consult contracts for message sockets and special devices. Resending an entire partially written buffer duplicates bytes."
+    },
+    "exercise": {
+      "zh": "write 需要 10 字节，先返回 4，再 EINTR，再返回 6，下一步怎样？",
+      "en": "A 10-byte write returns 4, then EINTR, then 6. What next?"
+    },
+    "solution": {
+      "zh": "首次推进指针 4，剩 6；EINTR 不推进；最后 6 消耗剩余量，操作成功。",
+      "en": "Advance by 4 and keep 6 remaining; EINTR advances nothing; the final 6 completes the operation."
+    },
+    "refs": [
+      "https://man7.org/linux/man-pages/man2/write.2.html"
+    ],
+    "lab": "printf 'hello\\n' | ./03-copy # compile the supplied example first"
+  },
+  {
+    "id": "03-atomic",
+    "chapter": "03",
+    "sections": "3.11",
+    "title": {
+      "zh": "组合操作并非原子操作",
+      "en": "Composite operations are not atomic"
+    },
+    "mechanism": {
+      "zh": "两个线程共享 OFD 时，lseek 与 write/read 之间可以插入另一个线程改变偏移。并发追加时，用 O_APPEND 让定位文件末尾与写入成为一个操作；不等于任意多次写组成事务。O_EXCL|O_CREAT 将存在性检查和创建合并。使用 pread/pwrite 避免显式位置访问共享偏移，Linux 对 O_APPEND 下 pwrite 有历史偏差，需查手册。",
+      "en": "With a shared OFD, another thread may move the offset between lseek and read/write. O_APPEND combines end positioning and write, not multiple writes as a transaction. O_CREAT|O_EXCL combines existence checking and creation. pread/pwrite avoid shared offsets; Linux has a documented historical deviation for pwrite with O_APPEND."
+    },
+    "boundary": {
+      "zh": "原子操作仅对定义的观察范围成立；网络文件系统可能无法提供本地文件系统同等追加语义。",
+      "en": "Atomicity holds only within its specified scope; a network filesystem may not provide local append guarantees."
+    },
+    "exercise": {
+      "zh": "两个进程都执行 lseek(fd,0,SEEK_END) 后写，能保证两条日志不覆盖吗？",
+      "en": "Two processes each seek to EOF then write. Are both records guaranteed not to overwrite?"
+    },
+    "solution": {
+      "zh": "不能。两者可得到同一旧末尾，再互相覆盖。用 O_APPEND，并尽量单次 write 写完整记录；需要更强事务时使用锁或日志协议。",
+      "en": "No. Both can observe the same old end and overwrite. Use O_APPEND and ideally one write per record; use locking or a log protocol for stronger transactions."
+    },
+    "refs": [
+      "https://man7.org/linux/man-pages/man2/open.2.html"
+    ],
+    "lab": null
+  },
+  {
+    "id": "03-durability",
+    "chapter": "03",
+    "sections": "3.13",
+    "title": {
+      "zh": "缓存、可见性和持久化",
+      "en": "Caching, visibility and durability"
+    },
+    "mechanism": {
+      "zh": "write 成功通常意味着内核接受数据，可能仍在页缓存。fsync 请求同步文件数据及所需元数据；fdatasync 侧重数据和读取所需元数据；sync 作用范围更广。新建/重命名文件要在文件数据同步后发布名字，并根据文件系统保证同步父目录。可见性、原子名字替换、掉电后持久性是三个不同属性。",
+      "en": "A successful write commonly means the kernel accepted bytes, possibly still in page cache. fsync requests file data and required metadata sync; fdatasync focuses on data and read-required metadata; sync is broader. For creation/rename, sync contents then publish the name and sync its parent directory when required. Visibility, atomic name replacement and crash durability are different properties."
+    },
+    "boundary": {
+      "zh": "设备缓存、文件系统和虚拟化层可影响真实掉电保证。fsync 失败后不能宣称提交成功；close 也可能报告延迟写错误。",
+      "en": "Device caches, filesystems and virtualization affect real power-loss guarantees. A failed fsync does not confirm commit; close can report delayed write errors."
+    },
+    "exercise": {
+      "zh": "原子替换配置文件时，为什么仅 rename 不够？",
+      "en": "Why is rename alone insufficient for a crash-safe config update?"
+    },
+    "solution": {
+      "zh": "rename 提供名字观察的原子性；新文件的内容和目录更新可能未落盘。先写临时文件并 fsync，再 rename，最后根据平台 fsync 目录。",
+      "en": "rename provides atomic name observation; the new contents and directory update may not be durable. Write and fsync a temporary file, rename, then sync the directory per platform."
+    },
+    "refs": [
+      "https://man7.org/linux/man-pages/man2/fsync.2.html"
+    ],
+    "lab": null
+  },
+  {
+    "id": "03-controls",
+    "chapter": "03",
+    "sections": "3.14, 3.15",
+    "title": {
+      "zh": "fcntl、ioctl 与描述符标志",
+      "en": "fcntl, ioctl and descriptor flags"
+    },
+    "mechanism": {
+      "zh": "F_GETFD/F_SETFD 访问每个 fd 的 FD_CLOEXEC，F_GETFL/F_SETFL 访问共享 OFD 状态标志如 O_NONBLOCK、O_APPEND。修改状态前读取旧标志并保留无关位。ioctl 是设备和驱动的控制接口，请求码与参数结构依类型/平台，不应把它视为通用读写。",
+      "en": "F_GETFD/F_SETFD access per-fd FD_CLOEXEC; F_GETFL/F_SETFL access shared OFD status flags such as O_NONBLOCK and O_APPEND. Read old flags and preserve unrelated bits before updating. ioctl is driver/device control with request-specific arguments, not generic read/write."
+    },
+    "boundary": {
+      "zh": "用 fcntl 在 open 后单独设置 CLOEXEC 在多线程中有 fork/exec 窗口；优先原子创建接口。",
+      "en": "Setting CLOEXEC with fcntl after open creates a fork/exec race in multithreaded code; prefer atomic creation flags."
+    },
+    "exercise": {
+      "zh": "dup 之后给其中一个 fd 设置 O_NONBLOCK，另一个受到影响吗？FD_CLOEXEC 呢？",
+      "en": "After dup, does setting O_NONBLOCK on one affect the other? What about FD_CLOEXEC?"
+    },
+    "solution": {
+      "zh": "O_NONBLOCK 属于共享 OFD，两者受影响；FD_CLOEXEC 属于各自描述符条目，独立。",
+      "en": "O_NONBLOCK belongs to the shared OFD, so both are affected. FD_CLOEXEC belongs to each entry and is independent."
+    },
+    "refs": [
+      "https://man7.org/linux/man-pages/man2/fcntl.2.html"
+    ],
+    "lab": null
+  },
+  {
+    "id": "03-efficiency",
+    "chapter": "03",
+    "sections": "3.9",
+    "title": {
+      "zh": "系统调用成本与 I/O 性能",
+      "en": "Syscall overhead and I/O performance"
+    },
+    "mechanism": {
+      "zh": "复制同样大小的文件时，缓冲越小，系统调用次数通常越多。大缓冲降低调用开销，但超过一定大小收益下降，并增加内存与缓存压力。测量应记录数据量、块大小、缓存冷热、文件系统、同步策略、CPU 时间和墙钟。读写效率与是否持久化必须分开比较。",
+      "en": "For the same file size, smaller buffers usually cause more syscalls. Larger buffers reduce calls until benefits taper off, while increasing memory/cache pressure. Record data size, block size, cache warmth, filesystem, sync policy, CPU and elapsed time. Throughput and durability are separate comparisons."
+    },
+    "boundary": {
+      "zh": "不要把一次热缓存 dd 测量当作磁盘速度，也不要为追求吞吐忽略短 I/O 或错误。",
+      "en": "Do not treat one warm-cache dd measurement as disk speed, or sacrifice short-I/O/error handling for throughput."
+    },
+    "exercise": {
+      "zh": "复制 1 MiB，块 1 KiB 与 64 KiB，理想完整读写各需多少次调用（不计 EOF）？",
+      "en": "For 1 MiB copied with 1 KiB vs 64 KiB chunks, how many ideal full reads/writes (excluding EOF)?"
+    },
+    "solution": {
+      "zh": "1 KiB 时各 1024 次，64 KiB 时各 16 次；真实短读写可能增加次数。",
+      "en": "1 KiB needs 1024 of each; 64 KiB needs 16 of each. Real partial transfers may increase counts."
+    },
+    "refs": [
+      "https://man7.org/linux/man-pages/man1/strace.1.html"
+    ],
+    "lab": "dd if=/dev/zero of=sample bs=1048576 count=16\n# Linux, compare calls:\nstrace -c dd if=sample of=/dev/null bs=1024\nstrace -c dd if=sample of=/dev/null bs=65536"
+  },
+  {
+    "id": "04-metadata",
+    "chapter": "04",
+    "sections": "4.2, 4.3",
+    "title": {
+      "zh": "文件类型、stat 与对象元数据",
+      "en": "File types, stat and object metadata"
+    },
+    "mechanism": {
+      "zh": "stat 解析路径并跟随最终符号链接，lstat 查询链接本身，fstat 根据已打开 fd 查询；fstatat 可相对目录 fd 并选是否跟随。st_mode 的类型位用 S_ISREG 等宏判断，权限位另行提取。st_dev/st_ino 标识对象，st_nlink 表示硬链接数，st_size 对普通文件是逻辑长度，对特殊对象未必有此含义。",
+      "en": "stat resolves and follows the final symlink, lstat examines it, fstat uses an open fd; fstatat can be dirfd-relative and choose link following. Use S_ISREG etc. on st_mode; extract permissions separately. st_dev/st_ino identify the object, st_nlink counts hard links, st_size is logical length for regular files but not necessarily for special objects."
+    },
+    "boundary": {
+      "zh": "普通文件、目录、字符/块设备、FIFO、socket、符号链接的行为不同；检查类型再选择操作。",
+      "en": "Regular files, directories, char/block devices, FIFOs, sockets and symlinks have different behavior; check type before choosing operations."
+    },
+    "exercise": {
+      "zh": "如何判断路径指向的对象而不是中间可能变化的路径？",
+      "en": "How do you inspect the object actually opened rather than a path that might change?"
+    },
+    "solution": {
+      "zh": "直接 open 并对返回 fd 调 fstat，按对象类型及元数据检查；避免先 stat 再 open 的竞争。",
+      "en": "Open directly and fstat the returned fd; check type and metadata on that object. Avoid the stat-then-open race."
+    },
+    "refs": [
+      "https://man7.org/linux/man-pages/man2/stat.2.html"
+    ],
+    "lab": "touch x\nln -s x y\nls -li x y"
+  },
+  {
+    "id": "04-permissions",
+    "chapter": "04",
+    "sections": "4.4–4.10",
+    "title": {
+      "zh": "权限判定、身份与创建掩码",
+      "en": "Permissions, identities and creation masks"
+    },
+    "mechanism": {
+      "zh": "普通文件的 r/w/x 分别控制读、写、执行；目录的 r 列名、x 搜索、w 修改目录项。内核结合有效 UID/GID、附加组、权限位、ACL 和其他策略判断。setuid/setgid 可影响执行后身份，目录 setgid 常用于组继承；sticky 目录限制删除其他用户的名字。请求创建 mode 受 umask 屏蔽，默认 ACL 可改变结果。",
+      "en": "Regular-file r/w/x mean read/write/execute; directory r lists names, x searches, w changes entries. Kernel checks effective IDs, supplementary groups, mode bits, ACLs and policy. set-ID bits can affect execution credentials; directory setgid often inherits group; sticky directories restrict removing others' names. Creation mode is masked by umask, possibly affected by default ACLs."
+    },
+    "boundary": {
+      "zh": "access 使用真实身份等特定语义，不能以先 access 再 open 保证安全。chmod/chown 的权限与 set-ID 位变化需检查；umask 属进程，不是线程局部。",
+      "en": "access has specific real-identity semantics; access then open is not safe authorization. Check chmod/chown permissions and set-ID changes; umask is process-wide."
+    },
+    "exercise": {
+      "zh": "一个目录可搜索但不可列出，知道文件名时可能打开吗？",
+      "en": "A directory is searchable but not listable. Can a known filename be opened?"
+    },
+    "solution": {
+      "zh": "可能。目录 x 允许按名字查找，r 才列举目录；还需要路径其他目录和目标文件的相应权限。",
+      "en": "Possibly. Directory x permits lookup by known name; r permits listing. Other path components and target permissions must also allow the operation."
+    },
+    "refs": [
+      "https://man7.org/linux/man-pages/man7/path_resolution.7.html"
+    ],
+    "lab": "( umask 027; touch f; mkdir d; ls -ld f d )"
+  },
+  {
+    "id": "04-filesystem",
+    "chapter": "04",
+    "sections": "4.11, 4.13",
+    "title": {
+      "zh": "文件系统布局与稀疏文件",
+      "en": "Filesystem layout and sparse files"
+    },
+    "mechanism": {
+      "zh": "经典 inode 文件系统将目录条目映射到 inode，再由 inode 或 extent 等结构定位数据块；空闲空间、元数据与日志是独立管理对象。现代实现可能使用树、写时复制或日志结构，不应把经典布局当成所有文件系统实现。st_size 是逻辑长度，st_blocks 是实际分配量的一种观测，稀疏洞读取通常得到零字节。",
+      "en": "Classic inode filesystems map directory entries to inodes and use block pointers or extents for data. Free space, metadata and journals are separately managed. Modern filesystems may use trees, copy-on-write or log structures; classic layout is not universal. st_size is logical length; st_blocks observes allocation, and reads from sparse holes generally return zero bytes."
+    },
+    "boundary": {
+      "zh": "truncate/ftruncate 可缩短或扩展文件；扩展部分逻辑为零，但不一定实际占用同等磁盘块。截短已 mmap 文件可能导致 SIGBUS。",
+      "en": "truncate/ftruncate can shrink or grow files; extended bytes are logically zero without necessarily allocating all blocks. Truncating mapped files can cause SIGBUS."
+    },
+    "exercise": {
+      "zh": "10 GiB 稀疏文件是否一定占用 10 GiB 磁盘？",
+      "en": "Does a 10 GiB sparse file necessarily occupy 10 GiB on disk?"
+    },
+    "solution": {
+      "zh": "不一定。逻辑大小与分配块不同；比较 ls -l 与 du，并考虑文件系统是否支持稀疏。",
+      "en": "No. Logical size and allocated blocks differ; compare ls -l and du, accounting for filesystem support."
+    },
+    "refs": [
+      "https://man7.org/linux/man-pages/man2/lseek.2.html"
+    ],
+    "lab": "python3 -c \"f=open('sparse','wb'); f.seek(1024*1024); f.write(b'x'); f.close()\"\nls -l sparse\ndu -h sparse"
+  },
+  {
+    "id": "04-links",
+    "chapter": "04",
+    "sections": "4.12, 4.14, 4.16, 4.17",
+    "title": {
+      "zh": "名字生命周期与链接",
+      "en": "Name lifetime and links"
+    },
+    "mechanism": {
+      "zh": "link 创建另一个硬链接，inode 的链接数增加；unlink 删除一个目录条目，仍有链接或打开引用时对象继续存活。rename 在同一文件系统中可原子替换名字。symlink 保存目标路径，目标可不存在，且相对链接以链接所在目录解析。readlink 返回长度，不保证 NUL 终止。",
+      "en": "link creates another hard link, increasing the inode's link count. unlink removes a directory entry; the object survives while links or open references remain. rename atomically replaces names within a filesystem. symlink stores a path, can dangle, and relative targets resolve from the link's directory. readlink returns a count without guaranteed NUL termination."
+    },
+    "boundary": {
+      "zh": "硬链接通常不能跨文件系统，目录硬链接受限。rename 跨挂载点可能返回 EXDEV；复制再删除不具备同样的原子保证。",
+      "en": "Hard links normally cannot cross filesystems and directory links are restricted. rename can return EXDEV across mounts; copy then remove has different atomicity."
+    },
+    "exercise": {
+      "zh": "删除正在运行的服务日志，为什么 df 没释放空间而 du 看不到文件？",
+      "en": "Why may df show space still used after deleting a running service's log, while du no longer sees it?"
+    },
+    "solution": {
+      "zh": "目录项消失所以 du 遍历不到；服务持有打开引用，数据块仍被对象占用。让服务重新打开日志或关闭对应 fd。",
+      "en": "du cannot traverse a removed name; the service's open reference still retains data blocks. Arrange log reopen or close the descriptor."
+    },
+    "refs": [
+      "https://man7.org/linux/man-pages/man2/unlink.2.html"
+    ],
+    "lab": "printf data > original\nln original other\nln -s original pointer\nrm original\ncat other\nls -l pointer"
+  },
+  {
+    "id": "04-times",
+    "chapter": "04",
+    "sections": "4.15, 4.19",
+    "title": {
+      "zh": "时间戳和修改语义",
+      "en": "Timestamps and mutation semantics"
+    },
+    "mechanism": {
+      "zh": "atime 表示访问时间（可能受 relatime/noatime 等策略影响），mtime 表示内容修改时间，ctime 是状态变更时间，chmod/chown 等也会更新它。创建时间不是传统 POSIX ctime；某些系统提供 birth time 扩展。utimensat/futimens 用 timespec 设置访问与修改时间，可选择当前值或保持原值。",
+      "en": "atime is access time (subject to mount policies such as relatime/noatime), mtime content modification, ctime status change, also affected by chmod/chown. Traditional POSIX ctime is not creation time; some systems expose birth time extensions. utimensat/futimens set access/modify time via timespec, including special now/omit values."
+    },
+    "boundary": {
+      "zh": "时间戳不是可靠事务序列号；分辨率、校时、缓存和手工修改会影响排序。",
+      "en": "Timestamps are not reliable transaction sequence numbers; resolution, clock changes, caching and manual edits affect ordering."
+    },
+    "exercise": {
+      "zh": "只 chmod 不修改内容，mtime 与 ctime 哪个通常改变？",
+      "en": "Which timestamp normally changes when only chmod changes permissions?"
+    },
+    "solution": {
+      "zh": "ctime 改变，mtime 不因权限改变而必然变化；不能把 ctime 解释为创建时间。",
+      "en": "ctime changes; mtime need not change for permission changes. ctime is not creation time."
+    },
+    "refs": [
+      "https://man7.org/linux/man-pages/man2/utimensat.2.html"
+    ],
+    "lab": "touch f\nls -l f\nsleep 1\nchmod 600 f\nls -lc f"
+  },
+  {
+    "id": "04-directories",
+    "chapter": "04",
+    "sections": "4.20–4.22",
+    "title": {
+      "zh": "目录遍历、工作目录与相对安全",
+      "en": "Directory iteration, cwd and relative safety"
+    },
+    "mechanism": {
+      "zh": "mkdir/rmdir 创建或删除目录（rmdir 通常要求空）。opendir/readdir/closedir 迭代目录条目；readdir 返回 NULL 可能是结束或错误，调用前清 errno。d_name 需要时复制，d_type 可能未知。chdir 改进程 cwd，fchdir 使用目录 fd，getcwd 获得当前路径表示；多线程程序避免依赖可变 cwd。",
+      "en": "mkdir/rmdir create/remove directories (rmdir generally requires emptiness). opendir/readdir/closedir iterate entries; NULL from readdir may mean EOF or error, so clear errno first. Copy d_name when needed and allow unknown d_type. chdir changes process cwd, fchdir uses a directory fd, getcwd obtains a path representation; multithreaded code should avoid mutable cwd dependencies."
+    },
+    "boundary": {
+      "zh": "目录 fd 固定起点但不能自动阻止 .. 或符号链接逃逸；更严格的 Linux openat2 解析约束或受控逐组件验证才适合安全代理。",
+      "en": "A dirfd fixes a starting point but does not automatically prevent .. or symlink escape. Stronger Linux openat2 resolution restrictions or controlled component-wise traversal are needed for brokers."
+    },
+    "exercise": {
+      "zh": "为什么遍历目录时不能永久保存 readdir 返回的指针？",
+      "en": "Why should a readdir result pointer not be saved indefinitely?"
+    },
+    "solution": {
+      "zh": "存储可能在下一次 readdir 时复用。把需要的字段复制到调用方拥有的内存；不要假定目录内容在遍历期间不变。",
+      "en": "Storage may be reused on the next readdir. Copy needed fields to caller-owned memory; directory contents can change during iteration."
+    },
+    "refs": [
+      "https://man7.org/linux/man-pages/man3/readdir.3.html"
+    ],
+    "lab": "mkdir d\n: > d/a\n: > d/b\nfind d -maxdepth 1 -print"
+  },
+  {
+    "id": "04-devices",
+    "chapter": "04",
+    "sections": "4.18, 4.23–4.24",
+    "title": {
+      "zh": "设备文件与权限边界",
+      "en": "Device files and privilege boundaries"
+    },
+    "mechanism": {
+      "zh": "字符设备提供流式或设备特定接口，块设备提供块访问；设备文件的 st_rdev 含设备号，st_dev 是容纳该文件的文件系统号。mknod 可建立某些特殊对象但通常受权限和系统策略约束。设备访问涉及驱动语义，不能仅因 open 成功就假设可以 seek 或普通文件读写。",
+      "en": "Character devices expose stream or device-specific APIs, while block devices expose block access. st_rdev holds device identity; st_dev identifies the containing filesystem. mknod creates certain special objects but is generally permission/policy restricted. Device access follows driver semantics; a successful open does not imply seekability or regular-file behavior."
+    },
+    "boundary": {
+      "zh": "学习设备接口不要直接写真实块设备。使用 /dev/null、/dev/zero 或受控伪终端，读手册再操作。",
+      "en": "Do not write real block devices for practice. Use /dev/null, /dev/zero or controlled PTYs, and consult manuals."
+    },
+    "exercise": {
+      "zh": "读取 /dev/zero 的 st_size 为零，意味着 read 必然 EOF 吗？",
+      "en": "Does st_size zero on /dev/zero mean read must return EOF?"
+    },
+    "solution": {
+      "zh": "不。特殊设备的读行为由驱动实现，不由普通文件长度决定。/dev/zero 提供零字节流。",
+      "en": "No. Device reads are defined by the driver, not regular-file size. /dev/zero provides zero-valued bytes."
+    },
+    "refs": [
+      "https://man7.org/linux/man-pages/man4/null.4.html"
+    ],
+    "lab": "ls -l /dev/null /dev/zero\ndd if=/dev/zero bs=4 count=1 2>/dev/null | od -An -tx1"
+  },
+  {
+    "id": "05-file",
+    "chapter": "05",
+    "sections": "5.2, 5.4, 5.5, 5.6",
+    "title": {
+      "zh": "FILE 流的生命周期与所有权",
+      "en": "FILE stream lifetime and ownership"
+    },
+    "mechanism": {
+      "zh": "FILE 是 libc 的抽象对象，保存缓冲、错误/EOF 状态、方向与定位信息。fopen 按模式打开文件，fdopen 将既有 fd 包装成流但不复制它，freopen 替换流关联。fclose 刷新并关闭底层文件；fileno 暴露 fd 但不转移所有权。更新流在读写切换时要符合定位/刷新规则。",
+      "en": "FILE is a libc object holding buffers, error/EOF state, orientation and position. fopen opens by mode, fdopen wraps an existing fd without duplicating it, and freopen replaces a stream association. fclose flushes and closes the underlying file; fileno exposes the fd without transferring ownership. Update streams must obey positioning/flush rules when switching between read and write."
+    },
+    "boundary": {
+      "zh": "对同一 fd 执行 fclose 和 close 可能关闭已复用的资源；如果确实需要两个所有者，用 dup 创建独立引用并遵守共享偏移同步规则。",
+      "en": "Calling both fclose and close on the same fd can close a reused resource. If separate ownership is needed, dup and obey shared-offset synchronization."
+    },
+    "exercise": {
+      "zh": "fdopen(fd,\"w\") 之后 fclose(fp)，原 fd 还能用吗？",
+      "en": "Can the original fd be used after fdopen(fd,\"w\") and fclose(fp)?"
+    },
+    "solution": {
+      "zh": "不能。fdopen 不复制描述符，fclose 会关闭它；后续该数字可能被系统重新分配。",
+      "en": "No. fdopen does not duplicate the descriptor; fclose closes it, and the number may later be reused."
+    },
+    "refs": [
+      "https://man7.org/linux/man-pages/man3/fopen.3.html"
+    ],
+    "lab": null
+  },
+  {
+    "id": "05-buffer",
+    "chapter": "05",
+    "sections": "5.3, 5.8",
+    "title": {
+      "zh": "缓冲策略与刷新层次",
+      "en": "Buffer policy and flush layers"
+    },
+    "mechanism": {
+      "zh": "stdio 为减少系统调用采用全缓冲、行缓冲或无缓冲。终端 stdout 常行缓冲，文件重定向常全缓冲，stderr 不应全缓冲。setvbuf 在流打开后首次 I/O 前配置策略。fflush 将待写数据交给底层 I/O；fsync 则针对内核/存储。普通 exit 刷新流，_exit 不做 libc 清理。",
+      "en": "stdio reduces syscalls using full, line or no buffering. Terminal stdout is often line buffered, redirected stdout fully buffered, stderr not fully buffered. setvbuf configures before first I/O. fflush hands pending writes to underlying I/O, whereas fsync targets kernel/storage. Normal exit flushes streams; _exit skips libc cleanup."
+    },
+    "boundary": {
+      "zh": "fork 复制用户态缓冲，两进程均 exit 可能重复刷新之前的输出。fork 前适当 fflush，子进程 exec 失败用 _exit。",
+      "en": "fork copies userspace buffers; both processes exiting can flush earlier output twice. Flush before fork where appropriate and _exit on child exec failure."
+    },
+    "exercise": {
+      "zh": "printf(\"x\") 尚未刷新时 fork，父子都正常 exit，可能输出几个 x？",
+      "en": "printf(\"x\") remains buffered, then fork; both exit normally. How many x characters may appear?"
+    },
+    "solution": {
+      "zh": "可能两个，因为未刷新缓冲被复制。若事先已输出到内核，则不由 fork 复制该输出。",
+      "en": "Possibly two, because the pending buffer is copied. Bytes already delivered to the kernel are not duplicated by fork."
+    },
+    "refs": [
+      "https://man7.org/linux/man-pages/man3/setbuf.3.html"
+    ],
+    "lab": null
+  },
+  {
+    "id": "05-character",
+    "chapter": "05",
+    "sections": "5.5, 5.6",
+    "title": {
+      "zh": "字符、行与动态输入",
+      "en": "Character, line and dynamic input"
+    },
+    "mechanism": {
+      "zh": "fgetc/getc/getchar 返回 int，以便同时表达 unsigned char 的全部值和 EOF；ungetc 可回推至少一个字符，能力有限。fgets 接收容量，最多存 n-1 字符并加 NUL，换行若读到会保留；getline 按需分配并返回长度。二进制 NUL 使 strlen 不能替代返回长度。",
+      "en": "fgetc/getc/getchar return int to represent every unsigned-char value and EOF; ungetc can push back at least one character but is limited. fgets accepts capacity, stores at most n-1 characters plus NUL and retains a read newline. getline grows storage and returns length. Embedded NUL makes strlen insufficient."
+    },
+    "boundary": {
+      "zh": "不要使用 gets。读取长行时 fgets 可能只拿到一段；检测换行或使用 getline，并限制应用允许的长度。",
+      "en": "Never use gets. fgets can return a fragment of a long line; detect newline or use getline with application-level bounds."
+    },
+    "exercise": {
+      "zh": "fgetc 返回的 0xff 存进 signed char 后为什么可能误当 EOF？",
+      "en": "Why might 0xff from fgetc be mistaken for EOF after storing in signed char?"
+    },
+    "solution": {
+      "zh": "转换可能得到 -1，与 EOF 相同；必须先以 int 检查 EOF，再转换成 unsigned char。",
+      "en": "Conversion may yield -1, indistinguishable from EOF. Check int against EOF before converting to unsigned char."
+    },
+    "refs": [
+      "https://man7.org/linux/man-pages/man3/fgetc.3.html"
+    ],
+    "lab": null
+  },
+  {
+    "id": "05-binary",
+    "chapter": "05",
+    "sections": "5.9",
+    "title": {
+      "zh": "二进制流、元素计数与格式",
+      "en": "Binary streams, element counts and formats"
+    },
+    "mechanism": {
+      "zh": "fread(ptr,size,nmemb,fp) 与 fwrite 返回完整元素数，不是字节数。选择 size=1 可直接按字节处理部分传输。短读后检查 feof/ferror，部分元素的边界按契约处理。把 struct 原样写盘会暴露 padding、字节序、指针和 ABI 变化；持久格式应显式编码固定字段、长度与版本。",
+      "en": "fread/fwrite return complete element counts, not byte counts. Use size=1 to work in bytes for partial transfers. Inspect feof/ferror after a short read and respect partial-element semantics. Dumping structs exposes padding, endianness, pointers and ABI changes; durable formats explicitly encode fixed fields, lengths and versions."
+    },
+    "boundary": {
+      "zh": "不要将 feof 当成读取前的预测。只有尝试读取后才知道 EOF；清除状态可用 clearerr。",
+      "en": "Do not use feof as a pre-read prediction. EOF is known only after attempting input; clearerr clears indicators."
+    },
+    "exercise": {
+      "zh": "fread(buf,4,10,fp) 返回 3，能直接推断只从底层消耗了 12 字节吗？",
+      "en": "If fread(buf,4,10,fp) returns 3, can you infer exactly 12 underlying bytes were consumed?"
+    },
+    "solution": {
+      "zh": "不能。返回的是完整元素数；可能读入了不完整的第四元素，也可能 libc 预读了更多。按错误状态和协议决定恢复。",
+      "en": "No. It counts complete elements; a partial fourth element and libc read-ahead are possible. Recover according to status and protocol."
+    },
+    "refs": [
+      "https://man7.org/linux/man-pages/man3/fread.3.html"
+    ],
+    "lab": null
+  },
+  {
+    "id": "05-position",
+    "chapter": "05",
+    "sections": "5.10",
+    "title": {
+      "zh": "流位置与底层偏移",
+      "en": "Stream position and underlying offset"
+    },
+    "mechanism": {
+      "zh": "ftell/fseek 使用流层面的逻辑位置，fseeko/ftello 使用 off_t 更适合大文件；fgetpos/fsetpos 保存可能包含多字节状态的位置。由于预读和缓冲输出，底层 fd 偏移不必等于流逻辑位置。更新流和混合 stdio/read/write 时必须按 active-handle 与方向切换规则同步。",
+      "en": "ftell/fseek use a stream's logical position; fseeko/ftello use off_t for large files; fgetpos/fsetpos can preserve multibyte state. Read-ahead and buffered output can make the underlying fd offset differ from the logical stream position. Follow active-handle and direction-change rules when mixing stdio and raw I/O."
+    },
+    "boundary": {
+      "zh": "pipe 等不可 seek 的流不能依赖 fseek；失败需要处理。仅 fileno 取 fd 不等于同步流。",
+      "en": "Nonseekable streams like pipes cannot rely on fseek. Handle failure; fileno does not synchronize the stream."
+    },
+    "exercise": {
+      "zh": "fgets 后直接 read(fileno(fp),...) 为什么可能跳过数据？",
+      "en": "Why can raw read(fileno(fp),...) immediately after fgets skip data?"
+    },
+    "solution": {
+      "zh": "libc 可能提前读入一大块，fd 偏移在缓冲末端，而流只消费其中一行。应只用一种 I/O 层，或严格按标准同步切换。",
+      "en": "libc may read ahead a large block, leaving the fd offset at the buffer end while the stream consumed one line. Use one layer or synchronize handles per standard."
+    },
+    "refs": [
+      "https://pubs.opengroup.org/onlinepubs/9799919799/functions/fseek.html"
+    ],
+    "lab": null
+  },
+  {
+    "id": "05-format",
+    "chapter": "05",
+    "sections": "5.11, 5.12",
+    "title": {
+      "zh": "格式化输入输出与实现细节",
+      "en": "Formatted I/O and implementation details"
+    },
+    "mechanism": {
+      "zh": "printf 家族按格式解释可变参数，类型不匹配可能未定义。snprintf 返回本应写出的长度（不含 NUL），若非负且达到容量说明截断。scanf 需要检查匹配项数、字段宽度和剩余输入；复杂解析宜先读行再使用 strtol 等带结束指针的函数。FILE 的内部字段由实现决定，不应访问私有结构。",
+      "en": "printf interprets variadic arguments according to formats; type mismatch may be undefined. snprintf returns the would-be count excluding NUL; a nonnegative result at least capacity indicates truncation. scanf needs matching counts, field widths and leftover-input handling. Complex parsing is often better with a line and strtol/end pointer. FILE internals are implementation-specific."
+    },
+    "boundary": {
+      "zh": "用户输入绝不能直接成为 printf 格式字符串。数值解析要检查 errno、endptr、范围和尾随字符。",
+      "en": "Never make untrusted input a printf format string. Numeric parsing checks errno, endptr, range and trailing characters."
+    },
+    "exercise": {
+      "zh": "snprintf(buf,8,\"%s\",\"123456789\") 返回 9，是否写了 9 字节？",
+      "en": "snprintf(buf,8,\"%s\",\"123456789\") returns 9. Did it write nine bytes?"
+    },
+    "solution": {
+      "zh": "不是。最多存 7 个内容字符和 NUL，9 表示完整结果长度；需扩大容量或返回截断错误。",
+      "en": "No. It stores at most seven content characters and NUL; 9 is the complete intended length. Resize or report truncation."
+    },
+    "refs": [
+      "https://man7.org/linux/man-pages/man3/snprintf.3.html"
+    ],
+    "lab": null
+  },
+  {
+    "id": "05-temp",
+    "chapter": "05",
+    "sections": "5.13–5.15",
+    "title": {
+      "zh": "临时文件、内存流与替代 I/O",
+      "en": "Temporary files, memory streams and alternatives"
+    },
+    "mechanism": {
+      "zh": "mkstemp 将随机模板替换成独占创建的文件并返回 fd，避免先生成名字再 open 的竞争。tmpfile 提供自动删除语义的临时流；对内存数据可用 fmemopen/open_memstream，后者在刷新/关闭后更新缓冲指针和长度。比较 stdio、原始 fd I/O 与其他库时要考虑可移植性、缓冲、线程安全、内存分配和错误接口。",
+      "en": "mkstemp replaces a template and exclusively creates a file, avoiding name-then-open races. tmpfile provides a temporary stream with removal semantics; fmemopen/open_memstream work with memory, the latter updates pointer/size on flush/close. Compare stdio, raw fd I/O and alternate libraries by portability, buffering, thread safety, allocation and errors."
+    },
+    "boundary": {
+      "zh": "临时文件的目录、权限与清理仍需设计。不要使用仅生成名字的接口来进行安全创建。",
+      "en": "Temporary directories, permissions and cleanup still need design. Avoid name-only generators for secure file creation."
+    },
+    "exercise": {
+      "zh": "为什么 mktemp 生成名字后再 fopen 有竞争？",
+      "en": "Why is generating a name then fopening it racy?"
+    },
+    "solution": {
+      "zh": "另一个进程可以在两步之间创建同名对象或链接。mkstemp 把独占创建与名字选择结合，直接返回打开句柄。",
+      "en": "Another process can create the same name or a link between steps. mkstemp combines exclusive creation with name choice and returns the open handle."
+    },
+    "refs": [
+      "https://man7.org/linux/man-pages/man3/mkstemp.3.html"
+    ],
+    "lab": null
+  },
+  {
+    "id": "06-passwd",
+    "chapter": "06",
+    "sections": "6.2, 6.3",
+    "title": {
+      "zh": "账号解析与认证数据",
+      "en": "Account lookup and authentication data"
+    },
+    "mechanism": {
+      "zh": "passwd 数据库提供用户名、UID、主组、home、shell 等映射。getpwnam/getpwuid 可能由 NSS 或平台目录服务解析，而非直接读取文件。shadow 或其他受保护数据库用于认证材料；一般应用不应读取密码哈希。返回结构内指针常由库管理，后续调用可能覆盖。",
+      "en": "The account database maps names, UID, primary group, home and shell. getpwnam/getpwuid may use NSS or platform directory services instead of a local file. Shadow or other protected data holds authentication material; ordinary applications should not read hashes. Returned fields may point into library-managed storage overwritten by later calls."
+    },
+    "boundary": {
+      "zh": "记录存在不证明认证通过，更不证明某运行进程拥有相同凭据。对权限检查使用可信内核身份。",
+      "en": "A record existing proves neither authentication nor current process credentials. Use trusted kernel identity for access checks."
+    },
+    "exercise": {
+      "zh": "为何不能只解析 /etc/passwd 就判断系统所有用户？",
+      "en": "Why can't parsing /etc/passwd alone enumerate every system user?"
+    },
+    "solution": {
+      "zh": "账号可能由网络目录或其他 NSS 后端动态解析；不同平台配置不同。使用系统查询 API 并处理查无结果、超时和错误。",
+      "en": "Accounts can resolve through network directories or other NSS backends. Use system lookup APIs and handle no record, delays and failures."
+    },
+    "refs": [
+      "https://man7.org/linux/man-pages/man3/getpwnam.3.html"
+    ],
+    "lab": "id\n# Linux, if available\ngetent passwd \"$(id -u)\""
+  },
+  {
+    "id": "06-groups",
+    "chapter": "06",
+    "sections": "6.4, 6.5",
+    "title": {
+      "zh": "用户组数据库与进程凭据",
+      "en": "Group database and live credentials"
+    },
+    "mechanism": {
+      "zh": "getgrnam/getgrgid 查询组名与 GID、成员列表；账号的主组与附加组需分别处理。getgroups 返回当前进程的附加组，setgroups 等变更需要权限。登录服务根据认证信息建立组凭据，后来数据库修改通常不会自动更新运行进程。",
+      "en": "getgrnam/getgrgid query group names, GIDs and members; primary and supplementary groups differ. getgroups returns live supplementary groups; changing them requires privileges. Login establishes credentials from authentication data, and later database edits normally do not automatically update running processes."
+    },
+    "boundary": {
+      "zh": "用户可在数据库中属于一个组却尚未在当前登录会话生效。不要用组成员列表替代内核访问判定。",
+      "en": "Database membership can differ from the current session. Do not substitute group listings for kernel access decisions."
+    },
+    "exercise": {
+      "zh": "管理员将用户加入新组，老 shell 为什么没有权限？",
+      "en": "Why might an old shell lack permissions after a user joins a new group?"
+    },
+    "solution": {
+      "zh": "附加组在会话建立时写入进程凭据。重新登录或受控重新建立组凭据才会生效。",
+      "en": "Supplementary groups were established at session creation. Re-login or controlled credential initialization is needed."
+    },
+    "refs": [
+      "https://man7.org/linux/man-pages/man2/getgroups.2.html"
+    ],
+    "lab": "id -G\nid -Gn"
+  },
+  {
+    "id": "06-reentrant",
+    "chapter": "06",
+    "sections": "6.2, 6.4, 6.6",
+    "title": {
+      "zh": "重入查询、其他数据文件与所有权",
+      "en": "Reentrant lookup, other databases and ownership"
+    },
+    "mechanism": {
+      "zh": "传统 getpw*、getgr*、gethost* 类接口可能复用静态存储；并发代码优先线程安全或 _r 接口。getpwuid_r 返回错误号，返回 0 且结果指针为空表示没有记录；ERANGE 表示调用者缓冲不足。系统还有主机、服务、协议等数据库，网络名称解析优先 getaddrinfo。",
+      "en": "Traditional getpw*, getgr* and gethost* functions can reuse storage; threaded code prefers thread-safe or _r APIs. getpwuid_r returns an error code; zero with null result means no record; ERANGE means insufficient caller buffer. Systems also maintain host, service and protocol databases; prefer getaddrinfo for network names."
+    },
+    "boundary": {
+      "zh": "增大缓冲要设上限并检查分配失败。_r 不等于异步信号安全，不要在 handler 里调用账号查找。",
+      "en": "Grow buffers with a cap and check allocation. _r does not imply async-signal-safety; do not perform account lookup in a handler."
+    },
+    "exercise": {
+      "zh": "getpwuid_r 返回 0 且 result=NULL，应读 errno 报错吗？",
+      "en": "Should you report errno when getpwuid_r returns zero and result=NULL?"
+    },
+    "solution": {
+      "zh": "不。按 API 契约这是未找到记录，和错误码非零不同。保留这两类结果。",
+      "en": "No. The contract treats that as no matching record, distinct from a nonzero error code."
+    },
+    "refs": [
+      "https://man7.org/linux/man-pages/man3/getpwnam.3.html"
+    ],
+    "lab": null
+  },
+  {
+    "id": "06-accounting",
+    "chapter": "06",
+    "sections": "6.7",
+    "title": {
+      "zh": "登录记录与审计的限度",
+      "en": "Login accounting and its limits"
+    },
+    "mechanism": {
+      "zh": "utmp/utmpx 描述某些当前登录状态，wtmp 等历史记录保存登录退出事件。接口与文件布局因系统而异，容器、图形登录和现代服务可能不产生传统记录。who/w/last 等工具是观测方式，不是强一致进程数据库。",
+      "en": "utmp/utmpx describe certain login states, while wtmp-like history records logins/logouts. Interfaces and layouts vary, and containers, graphical login or modern services may not produce traditional records. who/w/last are observations, not strongly consistent process databases."
+    },
+    "boundary": {
+      "zh": "登录记录可能缺失或陈旧，不能作为唯一审计证据或授权依据；系统日志与身份平台有不同范围。",
+      "en": "Login records may be missing or stale; do not use them as sole audit evidence or authorization. System logs and identity systems have different scopes."
+    },
+    "exercise": {
+      "zh": "who 没有输出，是否证明没有其他进程正在运行？",
+      "en": "Does empty who output prove no other processes are running?"
+    },
+    "solution": {
+      "zh": "不。它观测特定登录记录，不是所有进程。用 ps 等工具观察进程，并理解容器命名空间范围。",
+      "en": "No. It observes specific login records, not all processes. Use ps and understand namespace scope."
+    },
+    "refs": [
+      "https://man7.org/linux/man-pages/man5/utmp.5.html"
+    ],
+    "lab": "who\nps -e | head"
+  },
+  {
+    "id": "06-host",
+    "chapter": "06",
+    "sections": "6.8",
+    "title": {
+      "zh": "主机标识与系统信息",
+      "en": "Host identity and system information"
+    },
+    "mechanism": {
+      "zh": "uname 返回系统名、节点名、发布版本、机器类型等；gethostname 查询主机名。它们用于诊断、兼容性或日志标记。容器可有独立 UTS 命名空间，所以节点名不能唯一标识物理机器。能力探测优于仅按版本字符串判断。",
+      "en": "uname reports system, node, release and machine fields; gethostname queries the host name. Use them for diagnostics, compatibility and log labels. Containers can have independent UTS namespaces, so a node name is not unique physical-machine identity. Capability probes beat version-string assumptions."
+    },
+    "boundary": {
+      "zh": "主机名可配置、截断或重复，不是身份认证。用于日志关联时结合稳定实例标识。",
+      "en": "Host names may be configured, truncated or duplicated; they are not authentication. Combine with stable instance IDs for log correlation."
+    },
+    "exercise": {
+      "zh": "两个容器 uname -n 不同，是否说明运行在不同物理机？",
+      "en": "Do different uname -n outputs in two containers prove distinct physical hosts?"
+    },
+    "solution": {
+      "zh": "不能。命名空间可为同一内核上的容器提供不同主机名。",
+      "en": "No. Namespaces can assign different hostnames to containers sharing one kernel."
+    },
+    "refs": [
+      "https://man7.org/linux/man-pages/man2/uname.2.html"
+    ],
+    "lab": "uname -a\nhostname"
+  },
+  {
+    "id": "06-calendar",
+    "chapter": "06",
+    "sections": "6.9",
+    "title": {
+      "zh": "UTC、时区、日历转换与 DST",
+      "en": "UTC, time zones, calendar conversion and DST"
+    },
+    "mechanism": {
+      "zh": "time_t 表达时间点，struct tm 表达拆分日历字段。gmtime/localtime 将时间点转换为 UTC/本地日历，mktime 将本地日历解释为时间点，strftime 格式化结果。_r 版本把结果写入调用者空间。时区数据库和 DST 决定本地时间是否重叠或不存在，应保存 UTC 时间点及必要时区信息。",
+      "en": "time_t represents an instant; struct tm a broken-down calendar. gmtime/localtime convert to UTC/local time, mktime interprets local calendar time, and strftime formats it. _r versions write caller-owned storage. Time-zone/DST rules can make local times ambiguous or nonexistent; store UTC instants and zone data when needed."
+    },
+    "boundary": {
+      "zh": "不要用本地日历时间差测耗时。解析用户预约时明确地区和 DST 重叠处理，不能只存不带时区的文本。",
+      "en": "Do not measure duration by subtracting local calendar strings. Specify region and handle DST ambiguity; do not store only unzoned text."
+    },
+    "exercise": {
+      "zh": "本地时间 01:30 在 DST 回拨日出现两次，如何区分？",
+      "en": "Local 01:30 occurs twice on a DST fallback day. How do you distinguish it?"
+    },
+    "solution": {
+      "zh": "保留明确 UTC 偏移或 UTC 时间点及区域时区，解析时选择明确 fold 策略。仅小时分钟不足。",
+      "en": "Retain an explicit UTC offset or UTC instant plus zone, and choose an explicit fold policy. Hour/minute alone are insufficient."
+    },
+    "refs": [
+      "https://man7.org/linux/man-pages/man3/localtime.3.html"
+    ],
+    "lab": "TZ=UTC date\nTZ=Asia/Tokyo date"
+  },
+  {
+    "id": "06-clock",
+    "chapter": "06",
+    "sections": "6.9, 1.10",
+    "title": {
+      "zh": "高精度时钟与超时预算",
+      "en": "High-resolution clocks and deadline budgets"
+    },
+    "mechanism": {
+      "zh": "clock_gettime 使用 timespec 表示秒与纳秒；计算差值时处理纳秒借位。CLOCK_REALTIME 用于日历，CLOCK_MONOTONIC 用于持续时间，CPU 时钟用于计算成本。多次等待应根据绝对截止时间重新计算剩余预算，避免每次 EINTR 都重新等待完整时间。",
+      "en": "clock_gettime uses seconds/nanoseconds in timespec; subtract with nanosecond borrowing. CLOCK_REALTIME is calendar time, CLOCK_MONOTONIC duration, CPU clocks compute cost. Repeated waits should recompute remaining budget from an absolute deadline rather than restarting the full timeout after each EINTR."
+    },
+    "boundary": {
+      "zh": "系统支持的时钟 ID 与是否计入休眠依实现；超时接口可能使用不同默认时钟，必须对齐。",
+      "en": "Clock IDs and suspend accounting vary; timeout APIs may use different default clocks, which must be aligned."
+    },
+    "exercise": {
+      "zh": "设置总超时 3 秒，第一次等待 2 秒后 EINTR，如何重试？",
+      "en": "A total timeout is three seconds; EINTR occurs after two seconds. How do you retry?"
+    },
+    "solution": {
+      "zh": "保留初始单调截止时间，再计算约一秒剩余量；若已过期返回超时，而不是再等三秒。",
+      "en": "Keep the original monotonic deadline, recompute roughly one second remaining, and report timeout if expired instead of waiting three more seconds."
+    },
+    "refs": [
+      "https://man7.org/linux/man-pages/man2/clock_nanosleep.2.html"
+    ],
+    "lab": null
+  },
+  {
+    "id": "07-startup",
+    "chapter": "07",
+    "sections": "7.2, 7.3, 7.6, 7.7",
+    "title": {
+      "zh": "从可执行文件到 main",
+      "en": "Executable image to main"
+    },
+    "mechanism": {
+      "zh": "exec 装载程序映像：内核检查可执行格式、映射代码与数据，设置初始栈，动态链接器映射依赖并完成必要重定位，C 运行时调用初始化代码与 main(argc,argv)。代码、只读数据、已初始化数据、BSS、堆、栈和映射区具有不同生命周期与权限。ASLR 使地址变化。",
+      "en": "exec loads a program image: kernel checks executable format, maps code/data and sets the initial stack; the dynamic linker maps dependencies and relocates; C runtime initializes then calls main(argc,argv). Code, read-only data, initialized data, BSS, heap, stack and mappings have different lifetime and permissions. ASLR changes addresses."
+    },
+    "boundary": {
+      "zh": "链接器和装载器职责不同。共享库映射不等于所有页面已经物理加载；需求分页可以延迟实际访问。",
+      "en": "Linker and loader roles differ. Mapping a shared library does not imply every page is resident; demand paging may defer it."
+    },
+    "exercise": {
+      "zh": "为什么不同进程中的相同共享库地址可能不同，却能共享只读物理页？",
+      "en": "Why can the same shared library map at different virtual addresses yet share read-only physical pages?"
+    },
+    "solution": {
+      "zh": "虚拟地址映射独立，可映射同一个文件后备页；ASLR 影响虚拟基址，不妨碍内核共享符合条件的页。",
+      "en": "Virtual mappings are independent and may reference the same file-backed page. ASLR changes virtual bases without preventing eligible sharing."
+    },
+    "refs": [
+      "https://man7.org/linux/man-pages/man8/ld.so.8.html"
+    ],
+    "lab": "file /bin/sh\n# Linux\ncommand -v ldd >/dev/null && ldd /bin/sh || true"
+  },
+  {
+    "id": "07-exit",
+    "chapter": "07",
+    "sections": "7.3, 7.8",
+    "title": {
+      "zh": "终止路径、清理与 exit handler",
+      "en": "Termination paths and cleanup handlers"
+    },
+    "mechanism": {
+      "zh": "main 返回值等价于正常 exit；exit 执行 atexit handler（逆注册顺序）和 stdio 清理，再请求内核结束。_Exit/_exit 跳过用户态清理，但内核仍释放进程资源。异常终止如信号可能不执行正常清理。内核保留父进程可观察的退出信息直到回收。",
+      "en": "Returning from main is normal exit; exit runs atexit handlers in reverse registration order and stdio cleanup before kernel termination. _Exit/_exit skip userspace cleanup but kernel resources are released. Abnormal termination may skip cleanup. Kernel exit information remains for parent reaping."
+    },
+    "boundary": {
+      "zh": "atexit 不是崩溃恢复机制；SIGKILL 无法捕获。持久数据要靠操作协议，而非期望最后一次清理一定执行。",
+      "en": "atexit is not crash recovery; SIGKILL cannot be caught. Durable data needs an operation protocol rather than guaranteed final cleanup."
+    },
+    "exercise": {
+      "zh": "fork 后 exec 失败，子进程为什么通常应 _exit 而不是 exit？",
+      "en": "Why should a forked child usually _exit rather than exit on exec failure?"
+    },
+    "solution": {
+      "zh": "避免执行复制来的 atexit handler、重复刷新父进程缓冲，并满足多线程 fork 后的安全限制。",
+      "en": "Avoid inherited atexit handlers, double flushing parent buffers and unsafe post-fork calls in multithreaded code."
+    },
+    "refs": [
+      "https://man7.org/linux/man-pages/man3/exit.3.html"
+    ],
+    "lab": null
+  },
+  {
+    "id": "07-environment",
+    "chapter": "07",
+    "sections": "7.4, 7.5, 7.9",
+    "title": {
+      "zh": "参数、环境与进程配置",
+      "en": "Arguments, environment and process configuration"
+    },
+    "mechanism": {
+      "zh": "argc 是参数个数，argv 以空指针结尾；argv[0] 是约定的程序名，可由调用者控制。environ 表示进程环境字符串数组，getenv 查值，setenv/unsetenv 修改，putenv 可能直接使用调用者字符串。fork 继承环境，exec 可传新的 envp。配置在进程边界显式传递。",
+      "en": "argc counts arguments; argv ends with a null pointer. argv[0] is a caller-controlled naming convention. environ holds process environment strings; getenv reads, setenv/unsetenv mutate, and putenv may use caller storage directly. fork inherits environment; exec can pass new envp. Pass configuration explicitly at process boundaries."
+    },
+    "boundary": {
+      "zh": "环境不应当作可信身份、秘密永久存储或线程局部变量；修改环境会影响其他线程和子进程。",
+      "en": "Environment is not trusted identity, permanent secret storage or thread-local state; mutation affects other threads and future children."
+    },
+    "exercise": {
+      "zh": "父进程 setenv 后已经运行的子进程环境会自动改变吗？",
+      "en": "Does setenv in the parent automatically change an already running child's environment?"
+    },
+    "solution": {
+      "zh": "不会，进程地址空间逻辑独立。只影响父进程和随后继承其环境的子进程，除非另有 IPC。",
+      "en": "No. Address spaces are logically separate. It affects the parent and future inheritors unless another IPC mechanism is used."
+    },
+    "refs": [
+      "https://man7.org/linux/man-pages/man7/environ.7.html"
+    ],
+    "lab": "LAB=unix sh -c 'printf \"%s\\n\" \"$LAB\"'\nprintf 'parent=%s\\n' \"${LAB-unset}\""
+  },
+  {
+    "id": "07-memory",
+    "chapter": "07",
+    "sections": "7.6, 7.8",
+    "title": {
+      "zh": "动态内存、生命周期和分配错误",
+      "en": "Dynamic memory, lifetime and allocation failures"
+    },
+    "mechanism": {
+      "zh": "malloc 分配未初始化存储，calloc 清零字节并表达数组分配，realloc 可移动或调整块；非零大小失败原块仍有效，故先用临时指针。free 后对象生命周期结束。栈变量随函数返回失效，堆对象需明确所有者，静态对象贯穿进程。分配器常批量向内核申请页并管理空闲块，不是每次 malloc 都 syscall。",
+      "en": "malloc allocates uninitialized storage, calloc zeroes bytes and expresses arrays, realloc may resize/move a block; ordinary nonzero failure leaves the old block intact, so use a temporary pointer. free ends lifetime. Stack variables die on return, heap objects need owners, static objects live for the process. Allocators commonly manage batches of pages; not every malloc is a syscall."
+    },
+    "boundary": {
+      "zh": "检查 size_t 乘法溢出，避免零大小 realloc 的跨版本语义差异；用 ASan/UBSan 检测越界、UAF 等问题。",
+      "en": "Check size_t multiplication overflow, avoid version-dependent zero-size realloc behavior, and use ASan/UBSan for bounds/UAF issues."
+    },
+    "exercise": {
+      "zh": "直接写 p=realloc(p,n)，失败后会怎样？",
+      "en": "What happens if p=realloc(p,n) fails?"
+    },
+    "solution": {
+      "zh": "原块仍存在，但唯一指针被覆盖为 NULL，造成泄漏。先 tmp=realloc，成功后替换 p。",
+      "en": "The original allocation survives but its only pointer becomes NULL, leaking it. Store tmp=realloc and assign p only on success."
+    },
+    "refs": [
+      "https://man7.org/linux/man-pages/man3/malloc.3.html"
+    ],
+    "lab": null
+  },
+  {
+    "id": "07-jumps",
+    "chapter": "07",
+    "sections": "7.10",
+    "title": {
+      "zh": "非局部跳转与资源清理",
+      "en": "Nonlocal jumps and cleanup"
+    },
+    "mechanism": {
+      "zh": "setjmp 保存可恢复的执行环境，初次返回 0；longjmp 使对应 setjmp 再次返回非零。不能跳回已结束的函数，且跨越的栈帧不会执行普通清理。setjmp 后修改的非 volatile 自动变量在 longjmp 后可能不确定。信号环境使用 sigsetjmp/siglongjmp 时还需明确掩码保存。",
+      "en": "setjmp saves an execution environment and initially returns zero; longjmp makes it return nonzero. Never jump into a returned function; skipped frames do not execute normal cleanup. Changed non-volatile automatic variables may be indeterminate after longjmp. Signal-related sigsetjmp/siglongjmp also require explicit mask semantics."
+    },
+    "boundary": {
+      "zh": "跳过锁释放、fd 关闭和事务回滚会破坏不变量；错误返回值与显式 cleanup 往往更容易验证。",
+      "en": "Skipping unlock, fd close or rollback breaks invariants; ordinary error returns and explicit cleanup are often easier to verify."
+    },
+    "exercise": {
+      "zh": "持有 mutex 时 longjmp 跳出临界区，锁会自动释放吗？",
+      "en": "Does longjmp out of a locked critical section automatically release the mutex?"
+    },
+    "solution": {
+      "zh": "不会。它恢复执行环境，不负责应用资源清理。使用明确的错误路径，或在跳转前按协议清理。",
+      "en": "No. It restores execution context, not application resources. Use explicit error paths or clean up according to the protocol before jumping."
+    },
+    "refs": [
+      "https://man7.org/linux/man-pages/man3/setjmp.3.html"
+    ],
+    "lab": null
+  },
+  {
+    "id": "07-limits",
+    "chapter": "07",
+    "sections": "7.11",
+    "title": {
+      "zh": "资源上限与耗尽处理",
+      "en": "Resource limits and exhaustion handling"
+    },
+    "mechanism": {
+      "zh": "getrlimit 返回 soft/hard 两个限制，soft 是当前生效值，hard 通常限制非特权进程可提高的范围。NOFILE 限制 fd 编号范围，STACK、CORE、CPU 等影响不同资源。达到限制可能引发 EMFILE、分配失败或信号。父进程设置后子进程继承；exec 通常保留。",
+      "en": "getrlimit returns soft/hard limits: soft is effective, hard typically bounds nonprivileged increases. NOFILE constrains descriptor range; STACK, CORE, CPU affect different resources. Exhaustion can cause EMFILE, allocation failure or signals. Children inherit limits and exec generally preserves them."
+    },
+    "boundary": {
+      "zh": "rlimit 不是容器隔离的完整替代；cgroups 可控制一组进程的资源，权限模型另行设计。",
+      "en": "rlimits are not complete container isolation; cgroups control resources for groups of processes, with separate permission policy."
+    },
+    "exercise": {
+      "zh": "网络服务达到 EMFILE 后不断 accept 重试为什么糟糕？",
+      "en": "Why is repeatedly retrying accept after EMFILE a bad strategy?"
+    },
+    "solution": {
+      "zh": "资源未释放时不会恢复，造成忙循环和日志风暴。限制连接、暂停接收、释放资源、监控 fd，并按退避策略恢复。",
+      "en": "It will not recover without resource release; spinning causes CPU/log storms. Bound connections, pause acceptance, release resources, monitor fds and back off."
+    },
+    "refs": [
+      "https://man7.org/linux/man-pages/man2/getrlimit.2.html"
+    ],
+    "lab": "ulimit -n\n(ulimit -n 64; ulimit -n)\nulimit -n"
+  },
+  {
+    "id": "07-maps",
+    "chapter": "07",
+    "sections": "7.6–7.8",
+    "title": {
+      "zh": "虚拟地址空间与可观测性",
+      "en": "Virtual address space and observability"
+    },
+    "mechanism": {
+      "zh": "进程看到虚拟页，通过页表映射到匿名或文件后备页。缺页可触发分配、读取文件或写时复制，映射存在不等于物理驻留。Linux /proc/PID/maps 展示映射区间、权限和来源，smaps 提供统计；macOS 可使用 vmmap。RSS、虚拟大小、共享页和私有页不是一回事。",
+      "en": "A process sees virtual pages mapped through page tables to anonymous or file-backed pages. Faults can allocate, read files or trigger copy-on-write; mapping is not residency. Linux /proc/PID/maps shows ranges, permissions and origins; smaps adds statistics. macOS vmmap provides related observations. RSS, virtual size, shared and private pages differ."
+    },
+    "boundary": {
+      "zh": "只看虚拟内存大不等于泄漏。需看驻留量、增长趋势、分配栈、映射类型和实际负载。",
+      "en": "Large virtual memory alone does not prove a leak. Inspect residency, growth, allocation stacks, mapping types and workload."
+    },
+    "exercise": {
+      "zh": "分配 1 GiB 但不触碰每页，RSS 一定立即增长 1 GiB 吗？",
+      "en": "Does allocating 1 GiB without touching pages necessarily increase RSS immediately by 1 GiB?"
+    },
+    "solution": {
+      "zh": "不一定。按需分页和分配器策略可能延迟物理分配；逐页写入才更可能看到驻留变化。",
+      "en": "Not necessarily. Demand paging and allocator policy can defer physical allocation; touching each page is more likely to change residency."
+    },
+    "refs": [
+      "https://man7.org/linux/man-pages/man5/proc_pid_maps.5.html"
+    ],
+    "lab": "ps -o pid,vsz,rss,command -p $$\n# Linux only\nhead -n 10 /proc/$$/maps"
+  }
+]

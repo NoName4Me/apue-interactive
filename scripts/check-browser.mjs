@@ -1,0 +1,61 @@
+import assert from 'node:assert/strict';
+import {readFile,mkdir} from 'node:fs/promises';
+import {spawn} from 'node:child_process';
+import {chromium} from 'playwright';
+
+const server=spawn('python3',['-m','http.server','8765','--bind','127.0.0.1','--directory','docs'],{stdio:'ignore'});
+let browser;
+try {
+  for(let i=0;i<100;i++){try {if((await fetch('http://127.0.0.1:8765/')).ok)break;}catch{}await new Promise(r=>setTimeout(r,100));}
+  const base='http://127.0.0.1:8765/';
+  browser=await chromium.launch({channel:'chrome',args:['--no-sandbox']});
+  const page=await browser.newPage({viewport:{width:1440,height:960}});
+  const errors=[];
+  page.on('pageerror',e=>errors.push(e.message));
+  await page.goto(base);
+  await page.locator('h1').waitFor();
+  await mkdir('build/screenshots',{recursive:true});
+  await page.screenshot({path:'build/screenshots/01-home.png'});
+  const units=(await Promise.all(['01-07','08-14','15-21'].map(x=>readFile('docs/data/units-'+x+'.json','utf8').then(JSON.parse)))).flat();
+  for(const u of units){
+    await page.evaluate(id=>location.hash=id,u.id);
+    await page.waitForFunction(t=>document.querySelector('#main h1')?.textContent.trim()===t,u.title.zh,{timeout:10000});
+  }
+  console.log('All '+units.length+' unit routes render');
+  await page.evaluate(()=>location.hash='03-offset');
+  await page.waitForFunction(()=>location.hash==='#03-offset'&&document.querySelector('[data-wb="dup"]'));
+  await page.screenshot({path:'build/screenshots/02-unit-light.png'});
+  await page.locator('[data-wb="dup"]').click();
+  await page.locator('[data-wb="read"]').click();
+  await page.locator('[data-wb="select"]').click();
+  await page.locator('[data-wb="read"]').click();
+  await page.locator('#theme').click();
+  await page.screenshot({path:'build/screenshots/03-unit-dark.png'});
+  await page.locator('#language').click();
+  await page.waitForFunction(t=>document.querySelector('#main h1')?.textContent.trim()===t,units.find(u=>u.id==='03-offset').title.en);
+  await page.locator('#language').click();
+  await page.locator('#theme').click();
+  await page.locator('#search-open').click();
+  await page.locator('#search-input').fill('mmap');
+  await page.locator('#search-results a').first().waitFor();
+  await page.locator('#search-results a').first().click();
+  const manifest=JSON.parse(await readFile('docs/archify/manifest.json','utf8'));
+  const keys=Object.keys(manifest);
+  assert.equal(keys.filter(k=>/^\d\d-(zh|en)$/.test(k)).length,42);
+  const native=await browser.newPage({viewport:{width:1440,height:960}});
+  for(const k of keys.filter(k=>/^\d\d-(zh|en)$/.test(k))){
+    const entry=manifest[k],href=typeof entry==='string'?entry:entry.path||entry.url||entry.file;
+    assert(href,'missing path '+k);
+    const url=new URL(href.replace(/^docs\//,''),base);
+    const response=await native.goto(url.href,{waitUntil:'domcontentloaded'});
+    assert(response.ok(),'native page '+k);
+  }
+  await native.close();
+  await page.setViewportSize({width:390,height:844});
+  await page.evaluate(()=>location.hash='03-offset');
+  await page.waitForFunction(()=>document.querySelector('[data-wb="dup"]'));
+  assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'mobile horizontal overflow');
+  await page.screenshot({path:'build/screenshots/04-mobile.png'});
+  assert.deepEqual(errors,[]);
+  console.log('Browser acceptance passed.');
+}finally{await browser?.close();server.kill();}

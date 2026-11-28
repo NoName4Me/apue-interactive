@@ -1,0 +1,1423 @@
+[
+  {
+    "id": "08-identity",
+    "chapter": "08",
+    "sections": "8.2, 8.11",
+    "title": {
+      "zh": "进程标识、凭据与父子关系",
+      "en": "Process identity, credentials and parentage"
+    },
+    "mechanism": {
+      "zh": "PID 标识当前命名空间中的进程，PPID 是父进程；PID 可复用，不能作为永久身份。进程持有真实、有效、保存的 UID/GID 及附加组。有效身份参与访问检查；setuid/seteuid 等转换受当前权限和平台规则约束。降低权限需明确是否可恢复，先处理附加组，再处理 GID、UID，并逐步检查失败。",
+      "en": "PID identifies a process in its namespace, PPID its parent; PID can be reused. Processes hold real, effective and saved UID/GID plus supplementary groups. Effective credentials participate in access checks; ID changes obey privilege and platform rules. Privilege drops must specify reversibility, handle supplementary groups before GID/UID, and check every step."
+    },
+    "boundary": {
+      "zh": "不能只根据用户传来的 PID 或 UID 授权。Linux pidfd 可提供不受普通 PID 复用影响的进程引用，但并非 POSIX。",
+      "en": "Never authorize solely using client-supplied PID or UID. Linux pidfd can provide a reference resilient to ordinary PID reuse but is not POSIX."
+    },
+    "exercise": {
+      "zh": "进程读取 PID 文件后向该 PID 发信号，可能有什么竞态？",
+      "en": "What race exists when signaling a PID read from a PID file?"
+    },
+    "solution": {
+      "zh": "旧进程退出后 PID 可能被其他进程复用；应由监督器持有可靠进程引用，Linux 可用 pidfd，或按适用策略验证身份与生命周期。",
+      "en": "A stale PID can refer to a different process. Use supervisor-owned references, Linux pidfd, or verify identity/lifetime according to the platform."
+    },
+    "refs": [
+      "https://man7.org/linux/man-pages/man2/pidfd_open.2.html"
+    ],
+    "lab": "ps -o pid,ppid,uid,command -p $$"
+  },
+  {
+    "id": "08-fork",
+    "chapter": "08",
+    "sections": "8.3, 8.4",
+    "title": {
+      "zh": "fork、写时复制与资源继承",
+      "en": "fork, copy-on-write and inheritance"
+    },
+    "mechanism": {
+      "zh": "fork 返回两个执行流：父得到子 PID，子得到 0。内存逻辑独立，现代系统常共享只读物理页直到写入。子继承描述符引用、cwd、环境、资源限制、部分信号配置；父子共享原有 OFD，但描述符表本身各自独立。父子执行顺序不确定。vfork 在 exec/_exit 之前对共享状态操作有严格限制。",
+      "en": "fork returns in two execution streams: child PID in parent, zero in child. Memory is logically separate, often sharing read-only pages until writes. The child inherits fd references, cwd, environment, limits and some signal state. Existing OFDs are shared, but descriptor tables are separate. Scheduling order is unspecified. vfork imposes strict shared-state restrictions before exec/_exit."
+    },
+    "boundary": {
+      "zh": "fork 不复制所有线程到子进程；在多线程中子进程 exec 前的操作必须受 async-signal-safe 契约约束。",
+      "en": "fork does not copy all threads to the child; pre-exec operations after multithreaded fork must obey async-signal-safety contracts."
+    },
+    "exercise": {
+      "zh": "父进程 x=1，fork 后子设 x=2 并关闭 fd3，父的 x 和 fd3 如何变化？",
+      "en": "Parent x=1; after fork child sets x=2 and closes fd3. What happens to parent's x and fd3?"
+    },
+    "solution": {
+      "zh": "父 x 仍为1，父 fd3 仍有效；关闭子描述符减少一个 OFD 引用。若子执行 read，父可观察共享偏移变化。",
+      "en": "Parent x remains 1 and its fd3 remains open. Child close removes one OFD reference; a child read could still change the shared offset."
+    },
+    "refs": [
+      "https://man7.org/linux/man-pages/man2/fork.2.html"
+    ],
+    "lab": null
+  },
+  {
+    "id": "08-exec",
+    "chapter": "08",
+    "sections": "8.10, 8.13, 8.14",
+    "title": {
+      "zh": "exec、PATH、解释器与 shell 注入",
+      "en": "exec, PATH, interpreters and shell injection"
+    },
+    "mechanism": {
+      "zh": "execve 接收显式路径、argv、envp，成功后当前映像替换、PID 保留，未设 CLOEXEC 的 fd 通常继承。execvp 等在 PATH 查找，execl 等只是构造参数的变体；shebang 使内核通过解释器启动脚本。system 执行 shell 命令并返回等待状态，因此参数拼接可能让数据变成代码。posix_spawn 可描述文件动作与信号属性。",
+      "en": "execve accepts an explicit path, argv and envp, replaces the image on success, keeps PID and normally preserves fds without CLOEXEC. execvp searches PATH; execl variants construct arguments differently; a shebang launches an interpreter. system runs a shell and returns wait status, so string concatenation can turn data into code. posix_spawn supports file actions and signal attributes."
+    },
+    "boundary": {
+      "zh": "exec 成功不返回。敏感程序使用受控路径、参数数组、环境和 fd 集合，避免把用户输入作为 shell 语法。",
+      "en": "Successful exec does not return. Sensitive programs use controlled paths, argv arrays, environment and fd sets; do not interpret user data as shell syntax."
+    },
+    "exercise": {
+      "zh": "想调用 grep 搜索用户提供的模式，如何避免 shell 解释？",
+      "en": "How can you run grep with a user-supplied pattern without shell interpretation?"
+    },
+    "solution": {
+      "zh": "直接 exec/spawn 可信 grep 路径，参数使用数组，按工具约定处理 -- 与选项注入；不拼接命令字符串。",
+      "en": "Exec/spawn a trusted grep path with an argv array; handle -- and option injection according to the tool. Do not concatenate shell commands."
+    },
+    "refs": [
+      "https://man7.org/linux/man-pages/man3/exec.3.html"
+    ],
+    "lab": null
+  },
+  {
+    "id": "08-wait",
+    "chapter": "08",
+    "sections": "8.5–8.8",
+    "title": {
+      "zh": "退出、僵尸、孤儿与等待接口",
+      "en": "Exit, zombies, orphans and wait interfaces"
+    },
+    "mechanism": {
+      "zh": "子退出后内核保留状态直到父 wait；僵尸通常不再执行但占用进程记录。waitpid 选择特定 PID/组并返回状态，WNOHANG 无事件返回0，WIFEXITED/WEXITSTATUS、WIFSIGNALED/WTERMSIG 解析状态。waitid 提供 siginfo_t；wait3/wait4 在部分系统附带资源统计。父退出后子由系统接管，Linux 可有 subreaper。",
+      "en": "After child exit the kernel retains status until reaped; a zombie no longer executes but occupies a process record. waitpid selects a PID/group and returns status; WNOHANG returns zero without an event. Status macros distinguish exit and signal. waitid exposes siginfo_t; wait3/wait4 may include resource usage. Orphans are adopted, possibly by a Linux subreaper."
+    },
+    "boundary": {
+      "zh": "不能把 waitpid 返回的 PID 或原始 status 当作退出码。SIGCHLD 可能合并，应循环 waitpid(-1,...,WNOHANG) 回收所有可用状态。",
+      "en": "Do not treat waitpid's PID or raw status as an exit code. SIGCHLD may coalesce; loop waitpid(-1,...,WNOHANG) to reap all available children."
+    },
+    "exercise": {
+      "zh": "收到一次 SIGCHLD，但两个子进程都退出，应该 wait 几次？",
+      "en": "One SIGCHLD arrives but two children exited. How many waits are needed?"
+    },
+    "solution": {
+      "zh": "循环回收直到无更多可回收子进程（0 或 ECHILD，处理 EINTR）；信号次数不等于子进程退出次数。",
+      "en": "Reap in a loop until no more available children (0 or ECHILD, handling EINTR); signal count is not exit count."
+    },
+    "refs": [
+      "https://man7.org/linux/man-pages/man2/wait.2.html"
+    ],
+    "lab": null
+  },
+  {
+    "id": "08-races",
+    "chapter": "08",
+    "sections": "8.9",
+    "title": {
+      "zh": "父子进程同步与竞态",
+      "en": "Parent/child synchronization and races"
+    },
+    "mechanism": {
+      "zh": "fork 后谁先运行由调度决定，sleep 只改变概率。要保证先后关系，应设计显式同步，例如父子分别持有 pipe 读/写端，完成前置步骤后写一个令牌，另一方读取后继续。等待退出用 waitpid；等待启动成功可用 CLOEXEC 错误管道：成功 exec 关闭写端，失败写 errno。",
+      "en": "After fork scheduling chooses who runs first; sleep only changes probabilities. Use explicit synchronization: e.g. a pipe token from one process after its prerequisite, consumed by the other. Wait for exit with waitpid; detect exec startup using a CLOEXEC error pipe: successful exec closes the writer, failure writes errno."
+    },
+    "boundary": {
+      "zh": "EOF 只在所有写端关闭后出现。父进程必须关闭自己的写端；多线程创建 CLOEXEC pipe 应使用适当的原子接口（Linux pipe2）。",
+      "en": "EOF appears only after all writers close. Parent must close its writer; in multithreaded code use an atomic CLOEXEC pipe where available (Linux pipe2)."
+    },
+    "exercise": {
+      "zh": "为什么父进程不能只根据子退出码 127 判断 exec 失败？",
+      "en": "Why can't exit code 127 alone prove exec failed?"
+    },
+    "solution": {
+      "zh": "成功 exec 的新程序也可以返回127。错误管道区分是否完成 exec，wait 再观察新程序的退出结果。",
+      "en": "The successfully exec'ed program can also exit 127. Use an error pipe for exec outcome and wait for the subsequent program result."
+    },
+    "refs": [
+      "https://man7.org/linux/man-pages/man2/pipe.2.html"
+    ],
+    "lab": null
+  },
+  {
+    "id": "08-accounting",
+    "chapter": "08",
+    "sections": "8.12, 8.16, 8.17",
+    "title": {
+      "zh": "进程记账、优先级与 CPU 时间",
+      "en": "Accounting, priorities and CPU time"
+    },
+    "mechanism": {
+      "zh": "传统进程记账记录退出后的资源使用，现代系统还通过 getrusage、times、/proc 和监督器采集运行数据。nice/getpriority/setpriority 调整普通调度优先级，实际 CPU 分配依调度策略、负载和组限制。times 给进程与已等待子进程的用户/系统 CPU 时间，墙钟延迟包含等待。",
+      "en": "Traditional accounting records resource use at exit; modern systems also use getrusage, times, /proc and supervisors. nice/getpriority/setpriority adjust scheduling priority, with actual CPU share depending on scheduling policy, load and group constraints. times reports user/system CPU time for the process and waited-for children, while elapsed time includes waits."
+    },
+    "boundary": {
+      "zh": "getpriority 的 -1 可能是合法值，先清 errno 再判定。优先级不是完成时限或实时保证。",
+      "en": "-1 from getpriority can be valid; clear errno before checking. Priority is not a real-time deadline guarantee."
+    },
+    "exercise": {
+      "zh": "两个任务分别耗时 2 秒、CPU 0.1 秒与耗时 1 秒、CPU 0.9 秒，哪个更耗 CPU？",
+      "en": "One task takes 2s elapsed/0.1s CPU, another 1s/0.9s CPU. Which uses more CPU?"
+    },
+    "solution": {
+      "zh": "第二个。第一个更可能在等待 I/O 或其他事件；应分别诊断 CPU 饱和和等待延迟。",
+      "en": "The second. The first likely waits for I/O or other events; diagnose CPU saturation separately from waiting latency."
+    },
+    "refs": [
+      "https://man7.org/linux/man-pages/man2/getrusage.2.html"
+    ],
+    "lab": "time sleep 1\nnice -n 5 sh -c 'echo low-priority task'"
+  },
+  {
+    "id": "08-users",
+    "chapter": "08",
+    "sections": "8.15",
+    "title": {
+      "zh": "进程身份查询与安全执行",
+      "en": "Process identity lookup and safe execution"
+    },
+    "mechanism": {
+      "zh": "getlogin 可能依控制终端登录记录返回用户名，getuid/geteuid 给真实和有效身份，getpwuid 只映射身份为名称。服务进程未必存在登录终端。执行其他用户任务时应使用成熟的权限管理机制，明确账户、补充组、cwd、环境、umask、fd 和资源限制。",
+      "en": "getlogin may derive a username from login accounting, getuid/geteuid return real/effective IDs, and getpwuid maps identity to a name. Services may have no login terminal. Run other-user jobs through established privilege-management mechanisms, defining account, supplementary groups, cwd, environment, umask, fds and limits."
+    },
+    "boundary": {
+      "zh": "身份显示与权限判定分离；getlogin、USER 和 argv[0] 不可作为安全授权凭据。",
+      "en": "Separate display identity from permission checks; getlogin, USER and argv[0] are not authorization credentials."
+    },
+    "exercise": {
+      "zh": "服务中 getlogin 失败但 getuid 成功，是否异常？",
+      "en": "A service's getlogin fails but getuid works. Is that unexpected?"
+    },
+    "solution": {
+      "zh": "不一定。服务可能没有控制终端或登录记录；内核 UID 仍然有效，用它做权限模型。",
+      "en": "Not necessarily. A service may lack a controlling terminal or login record; kernel UID is still valid for credential decisions."
+    },
+    "refs": [
+      "https://man7.org/linux/man-pages/man3/getlogin.3.html"
+    ],
+    "lab": null
+  },
+  {
+    "id": "09-login",
+    "chapter": "09",
+    "sections": "9.2, 9.3, 9.11",
+    "title": {
+      "zh": "本地与网络登录的进程组织",
+      "en": "Local and network login process organization"
+    },
+    "mechanism": {
+      "zh": "本地登录通常由终端管理服务建立会话、认证并启动 shell；远程 SSH 在服务端认证后可为用户分配 PTY，连接会话进程与网络。传统 UNIX 的 init/getty/login 流程与 FreeBSD 等实现具有历史差异；现代系统使用各自服务管理器。共同机制是凭据、会话、控制终端与标准流的建立。",
+      "en": "Local login commonly uses a terminal manager to establish a session, authenticate and start a shell. SSH may allocate a PTY on the server after authentication, linking a session process to the network. Classic init/getty/login and FreeBSD-specific details are historical; modern systems have their own service managers. Common mechanisms are credentials, session, controlling terminal and standard streams."
+    },
+    "boundary": {
+      "zh": "非交互 SSH 命令可能没有 PTY。是否分配 PTY 与是否认证不是同一件事。",
+      "en": "Noninteractive SSH commands may have no PTY. PTY allocation and authentication are separate."
+    },
+    "exercise": {
+      "zh": "为何 ssh host command 与 ssh -t host command 的输出可能不同？",
+      "en": "Why may ssh host command and ssh -t host command produce different output?"
+    },
+    "solution": {
+      "zh": "分配 PTY 后远端 isatty 为真，应用可能启用行缓冲、颜色或交互逻辑，且行规程处理字节。",
+      "en": "A PTY makes isatty true; programs may enable line buffering, color or interaction, and line discipline transforms bytes."
+    },
+    "refs": [
+      "https://man7.org/linux/man-pages/man7/pty.7.html"
+    ],
+    "lab": null
+  },
+  {
+    "id": "09-groups",
+    "chapter": "09",
+    "sections": "9.4, 9.5",
+    "title": {
+      "zh": "进程组与会话的层次",
+      "en": "Process groups and session hierarchy"
+    },
+    "mechanism": {
+      "zh": "每个进程属于进程组，组属于会话；PGID 通常取组长 PID，但组长退出后组仍可存在。setpgid 将进程加入同会话组，setsid 让非组长建立新会话并成为新组长，脱离旧控制终端。shell 通常为每个 pipeline 创建一个组，以便整体暂停或终止。",
+      "en": "Every process belongs to a process group and each group to a session. PGID often equals the leader PID, but the group may survive the leader. setpgid joins a group within the session; setsid lets a non-leader create a new session/group without the old controlling terminal. Shells usually group pipeline stages into one job."
+    },
+    "boundary": {
+      "zh": "会话不等于父子树；进程组成员也不必是同一父进程。setsid 在进程组长调用时失败。",
+      "en": "A session is not a parent-child tree; group members need not share a parent. setsid fails when called by a group leader."
+    },
+    "exercise": {
+      "zh": "为什么 daemon 常先 fork 再 setsid？",
+      "en": "Why does traditional daemonization fork before setsid?"
+    },
+    "solution": {
+      "zh": "子进程新 PID 不等于继承的 PGID，因而通常不是组长，满足 setsid 前置条件；随后建立独立会话。",
+      "en": "The child has a new PID unlike the inherited PGID, so it normally is not a group leader and can establish a new session."
+    },
+    "refs": [
+      "https://man7.org/linux/man-pages/man2/setsid.2.html"
+    ],
+    "lab": "ps -o pid,ppid,pgid,tty,command -p $$"
+  },
+  {
+    "id": "09-terminal",
+    "chapter": "09",
+    "sections": "9.6, 9.7",
+    "title": {
+      "zh": "控制终端与前台进程组",
+      "en": "Controlling terminal and foreground process group"
+    },
+    "mechanism": {
+      "zh": "一个会话可关联控制终端，终端维护前台 PGID；tcgetpgrp/tcsetpgrp 查询或设定。终端产生的 SIGINT、SIGQUIT、SIGTSTP 通常送给前台组，而不是单个 PID。shell 将终端交给前台作业，等待作业停止或退出后取回。",
+      "en": "A session can have a controlling terminal that tracks the foreground PGID. tcgetpgrp/tcsetpgrp query and set it. Terminal-generated SIGINT, SIGQUIT and SIGTSTP target the foreground group rather than one PID. The shell hands the terminal to a foreground job and takes it back on stop or exit."
+    },
+    "boundary": {
+      "zh": "后台组读控制终端可收到 SIGTTIN；写入是否停止取决于 TOSTOP 等。tcsetpgrp 也有 SIGTTOU 规则。",
+      "en": "Background reads can trigger SIGTTIN; writes depend on TOSTOP and other conditions. tcsetpgrp also has SIGTTOU rules."
+    },
+    "exercise": {
+      "zh": "为什么 Ctrl-C 能同时中断 pipeline 的多个进程？",
+      "en": "Why can Ctrl-C interrupt multiple processes in a pipeline?"
+    },
+    "solution": {
+      "zh": "它们在同一个前台进程组；终端驱动向整个 PGID 发信号。各进程仍按自身处置处理。",
+      "en": "They belong to one foreground process group; the terminal driver signals the whole PGID. Each process applies its own disposition."
+    },
+    "refs": [
+      "https://man7.org/linux/man-pages/man3/tcsetpgrp.3.html"
+    ],
+    "lab": null
+  },
+  {
+    "id": "09-jobs",
+    "chapter": "09",
+    "sections": "9.8, 9.9",
+    "title": {
+      "zh": "作业控制与 shell 的等待循环",
+      "en": "Job control and shell wait loop"
+    },
+    "mechanism": {
+      "zh": "启动 pipeline 时父子协调 setpgid，将各成员放入同一组；子设置 stdin/stdout 后 exec，父关闭多余 pipe 端。前台作业由 tcsetpgrp 获得终端；shell 用 waitpid(-pgid,...,WUNTRACED|WCONTINUED) 追踪组中成员状态。作业状态需按全部成员归纳，不是只看第一个进程。",
+      "en": "When starting a pipeline, parent and child coordinate setpgid to put all members in one group; children wire stdin/stdout then exec, parent closes redundant pipe ends. tcsetpgrp hands terminal to foreground jobs; shell tracks member states with waitpid(-pgid,...,WUNTRACED|WCONTINUED). Aggregate job status across all members, not just the first."
+    },
+    "boundary": {
+      "zh": "shell 自身要防止在切换终端时被作业控制信号暂停；恢复作业的信号发往组，不能随意使用整个会话范围。",
+      "en": "The shell must avoid being stopped by job-control signals while switching terminal ownership. Resume the job's group, not an arbitrary whole session."
+    },
+    "exercise": {
+      "zh": "管道第一段退出，第二段被 SIGTSTP 停止，作业是完成还是暂停？",
+      "en": "First pipeline stage exits, second stops with SIGTSTP. Is the job complete or stopped?"
+    },
+    "solution": {
+      "zh": "未全部退出，剩余成员停止时应标为暂停；shell 取回前台，允许 fg/bg 继续。",
+      "en": "It is not complete; if all remaining members are stopped, mark it stopped, restore shell foreground and allow fg/bg."
+    },
+    "refs": [
+      "https://man7.org/linux/man-pages/man2/waitpid.2.html"
+    ],
+    "lab": null
+  },
+  {
+    "id": "09-orphan",
+    "chapter": "09",
+    "sections": "9.10",
+    "title": {
+      "zh": "孤儿进程组与 SIGHUP",
+      "en": "Orphaned groups and SIGHUP"
+    },
+    "mechanism": {
+      "zh": "孤儿进程组的定义与组中成员的父关系、会话有关，不是简单的所有父进程退出。新成为孤儿且含停止成员的组，在 POSIX 规则下可能收到 SIGHUP 和 SIGCONT，使其不永远停住。终端断开也有挂断行为，服务需独立设计生命周期。",
+      "en": "Orphaned process groups are defined by members' parent relationships and session, not simply all parents exiting. A newly orphaned group with stopped members can receive SIGHUP and SIGCONT under POSIX rules. Terminal hangup has related behavior; services need independent lifecycle design."
+    },
+    "boundary": {
+      "zh": "nohup 主要改变 SIGHUP 处置及部分重定向，不提供监督、重启、权限隔离或资源管理。",
+      "en": "nohup primarily changes SIGHUP disposition and some redirection; it does not provide supervision, restart or isolation."
+    },
+    "exercise": {
+      "zh": "在终端启动长期服务加 & 是否足以保证断开后运行？",
+      "en": "Is starting a long-lived service with & enough to survive logout?"
+    },
+    "solution": {
+      "zh": "不能保证。仍可能受会话、控制终端与 shell 策略影响；用 systemd/launchd 等监督器表达服务生命周期。",
+      "en": "No guarantee. Session, controlling terminal and shell policies may still affect it; use a supervisor for service lifetime."
+    },
+    "refs": [
+      "https://man7.org/linux/man-pages/man2/setpgid.2.html"
+    ],
+    "lab": null
+  },
+  {
+    "id": "09-pipeline",
+    "chapter": "09",
+    "sections": "9.8, 15.2",
+    "title": {
+      "zh": "管道描述符与作业失败路径",
+      "en": "Pipeline descriptors and job failure paths"
+    },
+    "mechanism": {
+      "zh": "N 段 pipeline 需要 N-1 条管道；每个子仅保留前一读端、下一写端及必要 fd，dup2 连接标准流，关闭其余端。父在启动后关闭所有 pipe 引用，再回收子进程。如果中途 fork 失败，关闭所有父端并终止或等待已创建的作业成员，避免泄漏和挂起。",
+      "en": "An N-stage pipeline needs N-1 pipes. Each child keeps only its previous reader, next writer and required fds, dup2s them to standard streams and closes the rest. Parent closes all pipe references after launch and reaps. If a fork fails midway, close parent ends and terminate or wait for already-started members to avoid leaks/hangs."
+    },
+    "boundary": {
+      "zh": "等待上游退出再启动下游可能导致上游写满管道后阻塞；各段需要并发执行。",
+      "en": "Waiting for the producer before starting the consumer can deadlock on a full pipe. Run stages concurrently."
+    },
+    "exercise": {
+      "zh": "为什么 echo hello | cat 可能一直不退出？",
+      "en": "Why can echo hello | cat fail to exit?"
+    },
+    "solution": {
+      "zh": "还有某个写端引用没有关闭，cat 无法得到 EOF。检查父进程、每个子以及 exec 后继承的描述符。",
+      "en": "Some writer reference remains open, preventing EOF. Inspect parent, each child and fds inherited through exec."
+    },
+    "refs": [
+      "https://man7.org/linux/man-pages/man7/pipe.7.html"
+    ],
+    "lab": "printf 'a\\nb\\n' | grep b | wc -l"
+  },
+  {
+    "id": "09-inspection",
+    "chapter": "09",
+    "sections": "9.4–9.11",
+    "title": {
+      "zh": "从 ps 还原作业关系",
+      "en": "Reconstruct job relationships from ps"
+    },
+    "mechanism": {
+      "zh": "诊断时采集 PID、PPID、PGID、SID、TTY、STAT 等字段；分别还原父子、组、会话和前台关系。Linux /proc 提供更多字段，macOS/FreeBSD 的 ps 选项不同。对比前台、后台、停止作业的状态，并注意观察命令本身也属于某个作业。",
+      "en": "Collect PID, PPID, PGID, SID, TTY and STAT to reconstruct parentage, groups, sessions and foreground membership separately. Linux /proc exposes more fields; ps options differ on macOS/FreeBSD. Compare foreground, background and stopped jobs, remembering the observer command belongs to a job too."
+    },
+    "boundary": {
+      "zh": "不要根据 ps 一次快照推断整个历史。对竞态使用显式事件日志或跟踪。",
+      "en": "A single ps snapshot is not execution history. Use explicit event logs or traces for races."
+    },
+    "exercise": {
+      "zh": "进程 PPID 不同但 PGID 相同，能否是同一个 pipeline？",
+      "en": "Can processes with different PPIDs but same PGID belong to one pipeline?"
+    },
+    "solution": {
+      "zh": "可以。作业组成员不要求同一父进程；需结合 shell 的作业记录及会话观察。",
+      "en": "Yes. Group membership does not require identical parents; combine shell job records and session inspection."
+    },
+    "refs": [
+      "https://man7.org/linux/man-pages/man1/ps.1.html"
+    ],
+    "lab": "ps -o pid,ppid,pgid,tty,stat,command -p $$"
+  },
+  {
+    "id": "10-delivery",
+    "chapter": "10",
+    "sections": "10.2, 10.8, 10.22",
+    "title": {
+      "zh": "生成、挂起、交付和处置",
+      "en": "Generation, pending, delivery and disposition"
+    },
+    "mechanism": {
+      "zh": "信号的生成是事件出现，挂起是尚未交付，交付是线程按处置处理。进程级处置决定默认、忽略或 handler；每线程掩码控制可交付信号。普通信号同种可能合并，实时信号按规则排队并可携带值。信号号码平台可变，应使用 SIG* 常量。",
+      "en": "Generation means an event occurs, pending means not yet delivered, delivery applies disposition. Process-wide dispositions select default, ignore or handler; per-thread masks control eligibility. Ordinary same-kind signals can coalesce; realtime signals queue under rules and can carry values. Use SIG* constants, not platform-specific numbers."
+    },
+    "boundary": {
+      "zh": "SIGKILL/SIGSTOP 不可捕获、忽略或阻塞。信号不是可靠计数器，实时队列也受资源限制。",
+      "en": "SIGKILL/SIGSTOP cannot be caught, ignored or blocked. Signals are not reliable counters; realtime queues have resource limits."
+    },
+    "exercise": {
+      "zh": "屏蔽 SIGUSR1 后连续发送两次，再解除屏蔽，是否必然调用 handler 两次？",
+      "en": "Block SIGUSR1, send twice, then unblock. Must the handler run twice?"
+    },
+    "solution": {
+      "zh": "不。普通信号同种挂起实例可能合并，应用需使用队列或其他计数机制。",
+      "en": "No. Ordinary pending instances can coalesce; use a queue or another counting mechanism."
+    },
+    "refs": [
+      "https://man7.org/linux/man-pages/man7/signal.7.html"
+    ],
+    "lab": null
+  },
+  {
+    "id": "10-action",
+    "chapter": "10",
+    "sections": "10.3, 10.4, 10.14",
+    "title": {
+      "zh": "从 signal 到可靠 sigaction",
+      "en": "From signal to reliable sigaction"
+    },
+    "mechanism": {
+      "zh": "历史 signal() 在不同实现中具有重置处置、自动屏蔽和重启行为差异。sigaction 明确 sa_handler/sa_sigaction、sa_mask、sa_flags，并可保存旧处置。handler 执行时通常自动屏蔽同一信号，附加掩码控制其他信号；SA_SIGINFO 提供 siginfo_t，SA_RESTART 影响部分阻塞调用。",
+      "en": "Historical signal() has implementation differences in reset, masking and restart. sigaction explicitly specifies handler, mask and flags and can save old disposition. A handler normally blocks its own signal; additional masks control others. SA_SIGINFO supplies siginfo_t and SA_RESTART affects some blocked calls."
+    },
+    "boundary": {
+      "zh": "初始化整个 sigaction，明确 flags。SA_RESTART 不会重启所有接口，也不代表业务操作可以重复执行。",
+      "en": "Initialize the full sigaction and specify flags. SA_RESTART does not restart all APIs or imply business-level repeatability."
+    },
+    "exercise": {
+      "zh": "安装 SIGTERM handler 后 read 可能返回 EINTR，SA_RESTART 就能完全消除处理吗？",
+      "en": "After installing a SIGTERM handler, read may return EINTR. Does SA_RESTART eliminate all handling?"
+    },
+    "solution": {
+      "zh": "不能。重启取决于系统调用、设备、超时和平台；仍按返回契约处理 EINTR，且检查退出条件。",
+      "en": "No. Restart depends on syscall, device, timeout and platform. Handle EINTR per contract and check shutdown predicates."
+    },
+    "refs": [
+      "https://man7.org/linux/man-pages/man2/sigaction.2.html"
+    ],
+    "lab": null
+  },
+  {
+    "id": "10-async",
+    "chapter": "10",
+    "sections": "10.5, 10.6",
+    "title": {
+      "zh": "可重入、异步信号安全与自管道",
+      "en": "Reentrancy, async-signal-safety and self-pipe"
+    },
+    "mechanism": {
+      "zh": "信号 handler 可在任意用户态指令之间运行。若中断持有 libc 内部锁的 malloc/printf，再在 handler 调同类函数可能死锁或破坏状态。仅使用标准允许的 async-signal-safe 操作，例如设置 volatile sig_atomic_t 或对非阻塞自管道 write；保存恢复 errno。主循环读取通知并完成日志、回收或关闭。",
+      "en": "A handler can interrupt arbitrary userspace instructions. If malloc/printf is interrupted while holding an internal lock, calling it again in the handler can deadlock or corrupt state. Use async-signal-safe operations, e.g. a volatile sig_atomic_t flag or nonblocking self-pipe write; save/restore errno. Main loop performs logging, reaping and cleanup."
+    },
+    "boundary": {
+      "zh": "线程安全不等于异步安全，自管道满时不能阻塞；通常用合并式通知标志保证后续处理，不把字节数当信号计数。",
+      "en": "Thread safety is not async-signal-safety. A full self-pipe must not block; use coalesced notification flags, not byte counts as signal counts."
+    },
+    "exercise": {
+      "zh": "为什么 handler 中 pthread_mutex_lock 通常不安全？",
+      "en": "Why is pthread_mutex_lock normally unsafe inside a handler?"
+    },
+    "solution": {
+      "zh": "它可能中断当前线程已经持有该锁的代码，然后等待自己释放锁；并且不是标准异步安全函数。",
+      "en": "It may interrupt the thread already holding that lock and wait for itself. It is not a standard async-signal-safe function."
+    },
+    "refs": [
+      "https://man7.org/linux/man-pages/man7/signal-safety.7.html"
+    ],
+    "lab": null
+  },
+  {
+    "id": "10-masks",
+    "chapter": "10",
+    "sections": "10.11–10.13, 10.16",
+    "title": {
+      "zh": "信号集合与无丢失等待",
+      "en": "Signal sets and lost-wakeup-free waiting"
+    },
+    "mechanism": {
+      "zh": "sigemptyset/sigaddset 等构造信号集合，sigprocmask 修改单线程进程掩码，多线程用 pthread_sigmask；sigpending 观察挂起。若先检查标志再 pause，信号可能在两步之间到达并被处理，随后 pause 永久等待。先屏蔽、检查条件，再用 sigsuspend 原子临时替换掩码并等待，返回后恢复原掩码。",
+      "en": "sigemptyset/sigaddset construct sets; sigprocmask changes masks in single-threaded programs, pthread_sigmask in multithreaded ones; sigpending observes pending signals. A check-then-pause can lose a wakeup if the signal arrives between them. Block first, check the predicate and use sigsuspend to atomically swap masks and wait; the previous mask returns afterward."
+    },
+    "boundary": {
+      "zh": "sigsuspend 通常返回 -1/EINTR，这是预期路径；循环检查谓词，不要把每次中断当致命错误。sigwait 是另一同步消费方案。",
+      "en": "sigsuspend normally returns -1/EINTR as expected. Loop on the predicate rather than treating every interrupt as fatal. sigwait is another synchronous-consumption approach."
+    },
+    "exercise": {
+      "zh": "在检查 done 后收到信号再调用 pause，如何修复？",
+      "en": "A signal arrives after checking done and before pause. How do you repair the race?"
+    },
+    "solution": {
+      "zh": "在检查前屏蔽该信号；使用 sigsuspend 原子解除屏蔽和睡眠，handler 更新谓词，循环直到满足。",
+      "en": "Block the signal before checking; sigsuspend atomically unblocks and sleeps, handler updates the predicate, loop until satisfied."
+    },
+    "refs": [
+      "https://man7.org/linux/man-pages/man2/sigsuspend.2.html"
+    ],
+    "lab": null
+  },
+  {
+    "id": "10-send",
+    "chapter": "10",
+    "sections": "10.7, 10.9, 10.20, 10.21",
+    "title": {
+      "zh": "发送信号、子进程与作业控制",
+      "en": "Sending signals, child events and job control"
+    },
+    "mechanism": {
+      "zh": "kill 根据 pid 参数选择进程或组，raise 向调用者发信号；sigqueue 在支持的实时信号协议下携带值。SIGCHLD 通知子状态变化，处置与 SA_NOCLDWAIT/SA_NOCLDSTOP 等影响回收语义。历史 SIGCLD 行为有差异；作业控制使用 SIGTSTP、SIGCONT、SIGTTIN/TTOU 等。",
+      "en": "kill chooses process/group according to pid argument; raise signals the caller. sigqueue can carry a value under realtime signal rules. SIGCHLD announces child state changes; disposition and SA_NOCLDWAIT/SA_NOCLDSTOP affect reaping. Historical SIGCLD semantics differ. Job control uses SIGTSTP, SIGCONT, SIGTTIN/TTOU and others."
+    },
+    "boundary": {
+      "zh": "不要把 kill(0,...) 当单进程发送；它针对调用者组。实验只针对自己创建的 PID。实时信号队列满会失败。",
+      "en": "kill(0,...) targets the caller's group, not one process. In labs signal only owned child PIDs. Realtime queues can fill."
+    },
+    "exercise": {
+      "zh": "为什么 SIGCHLD handler 只 wait 一次可能留下僵尸？",
+      "en": "Why can one wait in a SIGCHLD handler leave zombies?"
+    },
+    "solution": {
+      "zh": "多个退出可合并成一次通知。应安排主循环或安全处理路径循环回收全部可用状态。",
+      "en": "Several exits may coalesce into one notification. Arrange a main-loop or safe path that reaps all available states."
+    },
+    "refs": [
+      "https://man7.org/linux/man-pages/man2/kill.2.html"
+    ],
+    "lab": null
+  },
+  {
+    "id": "10-timers",
+    "chapter": "10",
+    "sections": "10.10, 10.19",
+    "title": {
+      "zh": "alarm、睡眠与绝对超时",
+      "en": "alarm, sleep and absolute deadlines"
+    },
+    "mechanism": {
+      "zh": "alarm 安排进程级 SIGALRM，新的设置可覆盖旧定时器；pause 等待信号交付。sleep/nanosleep 可被信号打断，nanosleep 提供剩余时间。使用 clock_nanosleep 的绝对单调截止时间可减少相对重试漂移。服务应把每个请求的截止时间作为数据，而不是依赖一个全局 alarm。",
+      "en": "alarm schedules process-wide SIGALRM and a new call may replace an earlier timer; pause waits for a signal. sleep/nanosleep can be interrupted; nanosleep can return remaining time. Absolute monotonic deadlines with clock_nanosleep reduce relative retry drift. Services should represent per-request deadlines as data, not rely on one global alarm."
+    },
+    "boundary": {
+      "zh": "超时与取消是不同事件；EINTR 重试时保持总预算。时钟可用性与接口返回方式要读手册。",
+      "en": "Timeout and cancellation are distinct. Preserve total budget across EINTR. Consult clock support and return conventions."
+    },
+    "exercise": {
+      "zh": "每次收到信号就重新 sleep 5 秒，会出现什么问题？",
+      "en": "What happens if every interruption restarts a five-second sleep?"
+    },
+    "solution": {
+      "zh": "持续信号可让总等待无限延长。使用绝对截止时间或正确处理剩余时间。",
+      "en": "Repeated signals can extend total wait indefinitely. Use an absolute deadline or correctly handle remaining time."
+    },
+    "refs": [
+      "https://man7.org/linux/man-pages/man2/nanosleep.2.html"
+    ],
+    "lab": null
+  },
+  {
+    "id": "10-nonlocal",
+    "chapter": "10",
+    "sections": "10.15, 10.17, 10.18",
+    "title": {
+      "zh": "信号跳转、abort 与 system",
+      "en": "Signal jumps, abort and system"
+    },
+    "mechanism": {
+      "zh": "sigsetjmp 可选择保存信号掩码，siglongjmp 恢复执行环境；跳过被中断的函数可能让锁、缓冲、分配器状态未完成，不宜作为任意信号恢复机制。abort 发起 SIGABRT 并按标准异常终止语义执行，不依赖正常 exit 清理。system 运行 shell 并有特定信号屏蔽/忽略行为，应避免用于精细进程控制。",
+      "en": "sigsetjmp can preserve the signal mask and siglongjmp restores execution state. Jumping over interrupted functions can leave locks, buffers and allocators inconsistent; do not use it as general signal recovery. abort initiates SIGABRT and abnormal termination rather than normal exit cleanup. system runs a shell with specified signal handling; avoid it for fine process control."
+    },
+    "boundary": {
+      "zh": "从不安全函数被中断的 handler 跳出后再调用不安全函数有严格限制；不要假定跳转恢复应用不变量。",
+      "en": "Jumping from a handler that interrupted unsafe code imposes strict limitations on later unsafe calls; jumps do not restore invariants."
+    },
+    "exercise": {
+      "zh": "为什么 SIGSEGV handler 不应该简单 longjmp 后继续服务？",
+      "en": "Why shouldn't a SIGSEGV handler simply longjmp and continue serving?"
+    },
+    "solution": {
+      "zh": "错误可能已破坏内存或不变量，跳过清理不恢复一致性。优先记录可安全观测信息、终止并由监督器恢复。",
+      "en": "Memory or invariants may already be corrupted; jumping does not restore consistency. Prefer safe diagnostics, termination and supervisor recovery."
+    },
+    "refs": [
+      "https://man7.org/linux/man-pages/man3/abort.3.html"
+    ],
+    "lab": null
+  },
+  {
+    "id": "11-threads",
+    "chapter": "11",
+    "sections": "11.2–11.4",
+    "title": {
+      "zh": "线程资源、身份与创建",
+      "en": "Thread resources, identity and creation"
+    },
+    "mechanism": {
+      "zh": "线程共享进程地址空间、打开 fd、信号处置与 cwd 等，多数共享状态需同步；每线程拥有栈、pthread_t、掩码和调度状态。pthread_create 创建执行流，参数对象必须在新线程读取时仍存活。pthread_self 取得身份，pthread_equal 比较，pthread_t 不必是可打印整数。",
+      "en": "Threads share process address space, descriptors, dispositions and cwd; shared state often requires synchronization. Each has a stack, pthread_t, mask and scheduling state. pthread_create starts execution; argument objects must survive until consumed. pthread_self obtains identity, pthread_equal compares it; pthread_t need not be printable as an integer."
+    },
+    "boundary": {
+      "zh": "不要把循环变量地址直接传给多个线程，除非同步保证生命周期及每线程独立内容。pthread API 通常返回错误码。",
+      "en": "Do not hand all threads a loop-variable address unless synchronization guarantees lifetime and separate values. pthread APIs usually return error codes."
+    },
+    "exercise": {
+      "zh": "创建十个线程都传 &i，为什么输出可能重复或超范围？",
+      "en": "Why may ten threads given &i print duplicate or out-of-range values?"
+    },
+    "solution": {
+      "zh": "线程读取与循环写入竞争，i 的值随调度变化甚至生命周期结束；给每个线程稳定参数对象或安全复制。",
+      "en": "Reads race with loop writes; the value depends on scheduling and may outlive its storage. Give each thread a stable argument object or safe copy."
+    },
+    "refs": [
+      "https://man7.org/linux/man-pages/man3/pthread_create.3.html"
+    ],
+    "lab": null
+  },
+  {
+    "id": "11-termination",
+    "chapter": "11",
+    "sections": "11.5",
+    "title": {
+      "zh": "join、detach、退出与取消",
+      "en": "Join, detach, exit and cancellation"
+    },
+    "mechanism": {
+      "zh": "线程函数返回或 pthread_exit 结束当前线程，其他线程可继续；调用进程级 exit 会结束整个进程。joinable 线程退出后保留资源直到 join，detach 让系统在退出后回收。pthread_join 等待并取返回指针；返回对象必须在调用者读取时有效，不可指向已退出线程栈。",
+      "en": "Returning from a thread function or pthread_exit ends that thread; other threads may continue. Process exit ends all threads. Joinable threads retain resources until joined; detached threads reclaim on exit. pthread_join waits and receives a return pointer that must remain valid, not a pointer to a vanished stack."
+    },
+    "boundary": {
+      "zh": "取消是请求，不等于立即退出；线程必须定义何时释放资源、如何通知调用者。不要 join 自己或已脱离线程。",
+      "en": "Cancellation is a request, not immediate termination; define cleanup and notification. Do not join yourself or detached threads."
+    },
+    "exercise": {
+      "zh": "主线程先 return 0，而工作线程尚未结束，会发生什么？",
+      "en": "What happens if main returns 0 while workers are still running?"
+    },
+    "solution": {
+      "zh": "整个进程正常退出，工作线程不再继续。若需要完成工作，先 join 或采用明确的生命周期管理。",
+      "en": "The entire process exits; workers do not keep running. Join or manage lifetime explicitly if work must finish."
+    },
+    "refs": [
+      "https://man7.org/linux/man-pages/man3/pthread_join.3.html"
+    ],
+    "lab": null
+  },
+  {
+    "id": "11-mutex",
+    "chapter": "11",
+    "sections": "11.6.1, 11.6.3",
+    "title": {
+      "zh": "互斥锁、原子性与可见性",
+      "en": "Mutexes, atomicity and visibility"
+    },
+    "mechanism": {
+      "zh": "n++ 通常由读取、计算、写回构成，两个线程并发操作同一非原子对象形成 C 数据竞争和未定义行为。mutex 的临界区保护完整不变量，并建立同步可见性。trylock 无法获取时返回 EBUSY；timedlock 根据接口的绝对时间等待。锁粒度应覆盖关联更新而不是每个字段随意单锁。",
+      "en": "n++ usually reads, computes and writes; conflicting unsynchronized non-atomic accesses are a C data race with undefined behavior. A mutex protects complete invariants and establishes synchronization. trylock returns EBUSY if unavailable; timedlock waits against its specified absolute deadline. Choose lock granularity around related invariants, not arbitrary fields."
+    },
+    "boundary": {
+      "zh": "volatile 不提供线程间同步。C11 atomics 适合明确定义的原子操作；多个字段的一致性仍需协议。",
+      "en": "volatile does not synchronize threads. C11 atomics suit defined atomic operations; multi-field consistency still needs a protocol."
+    },
+    "exercise": {
+      "zh": "余额检查与扣款分别加锁，中间解锁，是否保证余额不为负？",
+      "en": "Does separately locking balance check and debit guarantee a nonnegative balance?"
+    },
+    "solution": {
+      "zh": "不能。两个线程可都通过检查后再扣款。把检查和更新放在同一临界区或使用正确 CAS 协议。",
+      "en": "No. Both can pass the check before either debit. Protect the complete check/update or use a correct CAS protocol."
+    },
+    "refs": [
+      "https://man7.org/linux/man-pages/man3/pthread_mutex_lock.3p.html"
+    ],
+    "lab": null
+  },
+  {
+    "id": "11-deadlock",
+    "chapter": "11",
+    "sections": "11.6.2",
+    "title": {
+      "zh": "锁顺序、死锁与进展性",
+      "en": "Lock ordering, deadlock and progress"
+    },
+    "mechanism": {
+      "zh": "死锁常来自互斥、持有并等待、不可抢占、循环等待的组合。为所有锁规定全局顺序，线程按序获取可破坏循环等待；必要时用 trylock 回退并重试，但必须考虑活锁和公平性。缩短临界区，避免持锁等待无界 I/O 或调用未知回调。",
+      "en": "Deadlock often combines mutual exclusion, hold-and-wait, no preemption and circular wait. A global lock order breaks circular wait when all threads follow it. trylock rollback can help but introduces livelock/fairness concerns. Keep critical sections bounded and avoid unbounded I/O or unknown callbacks while locked."
+    },
+    "boundary": {
+      "zh": "超时不自动修复不变量，也不证明没有死锁；需要清理已获取资源、记录锁依赖和失败路径。",
+      "en": "Timeouts do not repair invariants or prove deadlock freedom; clean up acquired resources and reason about dependencies."
+    },
+    "exercise": {
+      "zh": "A 先锁 X 再锁 Y，B 先锁 Y 再锁 X，有何修复？",
+      "en": "A locks X then Y, B locks Y then X. How do you fix it?"
+    },
+    "solution": {
+      "zh": "统一顺序 X→Y；若锁对象动态生成，使用稳定全序键。仍应在所有失败路径反序释放。",
+      "en": "Use X→Y everywhere; for dynamic objects use a stable total-order key. Release in reverse order on all paths."
+    },
+    "refs": [
+      "https://man7.org/linux/man-pages/man3/pthread_mutex_lock.3p.html"
+    ],
+    "lab": null
+  },
+  {
+    "id": "11-rwspin",
+    "chapter": "11",
+    "sections": "11.6.4, 11.6.5, 11.6.7",
+    "title": {
+      "zh": "读写锁、旋转等待和选择",
+      "en": "Read-write locks, spinning and selection"
+    },
+    "mechanism": {
+      "zh": "rwlock 允许并行读、独占写；读多写少且读临界区足够长时可能有益，但锁开销和写者饥饿策略依实现。timed read/write lock 定义等待上限。spinlock 在锁占用时持续占用 CPU，适用于极短临界区和合适调度，不适合持锁 I/O 或被抢占很久。",
+      "en": "rwlocks allow concurrent readers and exclusive writers; they may help read-heavy workloads with substantial read sections, but overhead and writer starvation policy vary. Timed read/write locks bound waits. Spinlocks consume CPU while held elsewhere, useful only for very short sections under suitable scheduling, not lock-held I/O or long preemption."
+    },
+    "boundary": {
+      "zh": "不凭读写比例直接断言性能。测量吞吐、尾延迟、竞争、CPU 以及公平性；多平台检查支持情况。",
+      "en": "Do not infer performance solely from read/write ratio. Measure throughput, tails, contention, CPU and fairness, and check platform support."
+    },
+    "exercise": {
+      "zh": "单核 CPU 上持锁线程被抢占，另一个线程旋转等待有什么代价？",
+      "en": "What is the cost if a lock owner is preempted on one core and another thread spins?"
+    },
+    "solution": {
+      "zh": "等待线程消耗 CPU 却无法推进，可能延迟持锁者再次运行；可阻塞 mutex 往往更合适。",
+      "en": "The spinner consumes CPU without progress and may delay the owner; a blocking mutex is often better."
+    },
+    "refs": [
+      "https://man7.org/linux/man-pages/man3/pthread_rwlock_rdlock.3p.html"
+    ],
+    "lab": null
+  },
+  {
+    "id": "11-cond",
+    "chapter": "11",
+    "sections": "11.6.6",
+    "title": {
+      "zh": "条件变量与谓词的原子等待",
+      "en": "Condition variables and predicate waits"
+    },
+    "mechanism": {
+      "zh": "条件变量不保存业务事件计数，正确性来自 mutex 保护的谓词，例如 size>0 或 closed。消费者持锁检查 while(size==0&&!closed)，pthread_cond_wait 原子释放锁并等待，返回前重新获得锁。生产者持同一锁改变状态后 signal/broadcast。多个消费者或虚假唤醒都要求重新判断。",
+      "en": "A condition variable does not store event counts; correctness comes from a mutex-protected predicate such as size>0 or closed. Consumer locks, checks while(size==0&&!closed), then pthread_cond_wait atomically unlocks/waits and reacquires on return. Producer changes state under the same lock and signals/broadcasts. Multiple consumers and spurious wakeups require rechecking."
+    },
+    "boundary": {
+      "zh": "关闭队列要唤醒所有可能等待的线程；timeout 返回仍要检查谓词。条件变量本身不代替锁。",
+      "en": "Queue shutdown must wake all potentially waiting threads; after timeout recheck the predicate. A condition variable does not replace the mutex."
+    },
+    "exercise": {
+      "zh": "两个消费者同时被唤醒，队列只有一个元素，为何 if 不够？",
+      "en": "Two consumers wake, but the queue has one item. Why is if insufficient?"
+    },
+    "solution": {
+      "zh": "先获得锁的线程取走元素，第二个重新获得锁时谓词已假；while 让它重新等待或按关闭状态退出。",
+      "en": "The first takes the item; the second reacquires the lock with a false predicate. while makes it wait again or exit if closed."
+    },
+    "refs": [
+      "https://man7.org/linux/man-pages/man3/pthread_cond_wait.3p.html"
+    ],
+    "lab": null
+  },
+  {
+    "id": "11-barrier",
+    "chapter": "11",
+    "sections": "11.6.8",
+    "title": {
+      "zh": "屏障与分阶段并行",
+      "en": "Barriers and phased parallelism"
+    },
+    "mechanism": {
+      "zh": "barrier 定义固定数量参与者，所有线程到达阶段边界后一起继续；适合多阶段并行计算。一个线程可能得到 PTHREAD_BARRIER_SERIAL_THREAD，可承担每阶段的单次工作。屏障与 mutex 不同，不保护任意临界区；与条件变量不同，等待的是参与者数量。",
+      "en": "A barrier has a fixed participant count; threads proceed after all reach the phase boundary. It suits phased parallel computation. One thread may receive PTHREAD_BARRIER_SERIAL_THREAD and perform once-per-phase work. Unlike a mutex it does not protect arbitrary critical sections; unlike a condition variable it waits for participant count."
+    },
+    "boundary": {
+      "zh": "某些 UNIX 缺少 pthread_barrier 接口；失败、取消或参与者数量变化需要额外协议，否则其他线程可能无限等待。",
+      "en": "Some UNIX platforms lack pthread_barrier APIs; failure, cancellation or changing participants need a separate protocol or peers may wait indefinitely."
+    },
+    "exercise": {
+      "zh": "四个线程的屏障只有三个成功启动，怎么办？",
+      "en": "A four-participant barrier has only three successfully created threads. What should happen?"
+    },
+    "solution": {
+      "zh": "不能让已启动线程进入无法满足的屏障。先完成创建协调或使用可取消的阶段协议，失败时通知并回收。",
+      "en": "Do not let started threads enter an unsatisfiable barrier. Coordinate successful creation first or use a cancellable phase protocol; notify and join on failure."
+    },
+    "refs": [
+      "https://pubs.opengroup.org/onlinepubs/9799919799/functions/pthread_barrier_wait.html"
+    ],
+    "lab": null
+  },
+  {
+    "id": "12-attrs",
+    "chapter": "12",
+    "sections": "12.2, 12.3",
+    "title": {
+      "zh": "线程上限、属性和栈大小",
+      "en": "Thread limits, attributes and stack size"
+    },
+    "mechanism": {
+      "zh": "pthread_attr_init 创建属性，setdetachstate、setstacksize 等控制新线程；创建后销毁属性不影响已启动线程。线程资源受地址空间、栈保留、系统与进程限制约束；pthread_create 可能 EAGAIN。栈太小可导致溢出，过大则限制并发容量，需结合实际栈使用与 guard page。",
+      "en": "pthread_attr_init creates attributes; setdetachstate/setstacksize configure new threads. Destroying attributes after create does not stop threads. Thread capacity is bounded by address space, stack reservations and system/process limits; pthread_create can return EAGAIN. Too-small stacks overflow; oversized stacks constrain concurrency; consider actual use and guard pages."
+    },
+    "boundary": {
+      "zh": "线程数量不是性能目标。CPU 密集任务与 I/O 密集任务应使用不同容量策略，队列必须有界。",
+      "en": "Thread count is not a performance target. CPU-bound and I/O-bound tasks need distinct sizing policies and bounded queues."
+    },
+    "exercise": {
+      "zh": "线程池创建第 1000 个线程失败，是否应该无限重试？",
+      "en": "Thread pool creation fails at thread 1000. Should you retry indefinitely?"
+    },
+    "solution": {
+      "zh": "不。检查资源约束，降级并发、回收资源或明确启动失败；任务队列限长防止内存失控。",
+      "en": "No. Inspect limits, reduce concurrency, reclaim or fail startup explicitly; bound queued work."
+    },
+    "refs": [
+      "https://man7.org/linux/man-pages/man3/pthread_attr_setstacksize.3.html"
+    ],
+    "lab": null
+  },
+  {
+    "id": "12-mutexattrs",
+    "chapter": "12",
+    "sections": "12.4.1",
+    "title": {
+      "zh": "锁类型、进程共享与 robust",
+      "en": "Mutex types, process sharing and robustness"
+    },
+    "mechanism": {
+      "zh": "普通、ERRORCHECK、RECURSIVE 等 mutex 类型改变自锁或错误行为；递归锁需要匹配解锁次数，不应掩盖不良锁结构。PTHREAD_PROCESS_SHARED 让位于共享内存的同步对象跨进程使用。robust mutex 所有者死亡后，下次 lock 可能 EOWNERDEAD，调用者已取得锁但必须修复数据再 pthread_mutex_consistent。",
+      "en": "NORMAL, ERRORCHECK and RECURSIVE mutex types alter self-lock/error behavior. Recursive locks require matching unlocks and should not hide poor lock design. PTHREAD_PROCESS_SHARED permits synchronization objects in shared memory. With robust mutex owner death, next lock may return EOWNERDEAD: caller holds the mutex but must repair data before pthread_mutex_consistent."
+    },
+    "boundary": {
+      "zh": "robust 锁不是自动事务回滚；无法修复时按契约使状态不可恢复。优先级继承等属性的支持依平台。",
+      "en": "Robust locks do not roll back transactions automatically. If repair is impossible, make state unrecoverable per contract. Priority inheritance support varies."
+    },
+    "exercise": {
+      "zh": "共享队列 owner 死亡后拿到 EOWNERDEAD，能直接继续 enqueue 吗？",
+      "en": "After queue owner death, can an EOWNERDEAD recipient immediately enqueue?"
+    },
+    "solution": {
+      "zh": "不能。先验证 head/tail/count 等不变量并恢复或标记损坏，再 consistent；否则后续操作建立在半更新状态上。",
+      "en": "No. Validate and repair head/tail/count or mark corruption, then call consistent; otherwise operations build on partially updated state."
+    },
+    "refs": [
+      "https://man7.org/linux/man-pages/man3/pthread_mutexattr_setrobust.3.html"
+    ],
+    "lab": null
+  },
+  {
+    "id": "12-syncattrs",
+    "chapter": "12",
+    "sections": "12.4.2–12.4.4",
+    "title": {
+      "zh": "其他同步属性与超时时钟",
+      "en": "Other synchronization attributes and timeout clocks"
+    },
+    "mechanism": {
+      "zh": "rwlock、cond、barrier 的属性可选择进程共享（平台支持时）；同步对象必须存放在所有参与者可访问的共享内存并只初始化一次。pthread_condattr_setclock 可让 timedwait 使用指定时钟，例如 CLOCK_MONOTONIC，避免墙钟校准影响。销毁前确保无等待者或使用者。",
+      "en": "rwlock, condition and barrier attributes may enable process sharing where supported. Objects must reside in accessible shared memory and be initialized once. pthread_condattr_setclock can select e.g. CLOCK_MONOTONIC for timed waits to avoid wall-clock jumps. Ensure no users/waiters before destruction."
+    },
+    "boundary": {
+      "zh": "用 CLOCK_MONOTONIC 计算 deadline 却给默认 CLOCK_REALTIME cond 传入，会得到错误的绝对时间。",
+      "en": "Computing a monotonic deadline for a default realtime condition variable yields the wrong absolute time."
+    },
+    "exercise": {
+      "zh": "进程 A 在共享 mmap 中初始化 mutex，B 又初始化同一 mutex，会有什么风险？",
+      "en": "Process A initializes a mutex in shared mmap; B initializes it again. What risk exists?"
+    },
+    "solution": {
+      "zh": "并发或重复初始化破坏同步对象契约。需要唯一初始化者、初始化完成发布协议及生命周期管理。",
+      "en": "Concurrent/repeated initialization violates the synchronization object contract. Use one initializer, readiness publication and lifecycle management."
+    },
+    "refs": [
+      "https://pubs.opengroup.org/onlinepubs/9799919799/functions/pthread_condattr_setclock.html"
+    ],
+    "lab": null
+  },
+  {
+    "id": "12-reentrancy",
+    "chapter": "12",
+    "sections": "12.5, 12.6",
+    "title": {
+      "zh": "重入性、线程局部数据与析构",
+      "en": "Reentrancy, TLS and destructors"
+    },
+    "mechanism": {
+      "zh": "可重入函数避免依赖可被重入覆盖的静态可变状态；线程安全函数可能内部加锁，所以不必异步信号安全。pthread_key_create 建立进程级 key，每个线程 setspecific 保存独立值，退出时按契约调用非空值析构器；_Thread_local 提供 C 语言级线程局部存储。",
+      "en": "Reentrant functions avoid mutable static state that reentry can overwrite. Thread-safe functions may lock internally and need not be async-signal-safe. pthread_key_create creates a process-wide key; setspecific stores thread-local values, with destructor invocation for nonnull values at exit per contract. _Thread_local provides C language TLS."
+    },
+    "boundary": {
+      "zh": "TLS 不是资源所有权万能方案；析构器调用次数有限，进程整体终止不保证每个线程的正常析构。",
+      "en": "TLS is not universal ownership; destructor iterations are bounded, and whole-process termination need not perform normal per-thread cleanup."
+    },
+    "exercise": {
+      "zh": "getpwnam 两线程并发调用而一个保存返回指针，如何改造？",
+      "en": "Two threads call getpwnam and one retains its result. How do you redesign?"
+    },
+    "solution": {
+      "zh": "用 _r 接口和调用者缓冲，或在锁内复制必要内容；不要持有共享静态存储指针。",
+      "en": "Use the _r API with caller storage or copy required fields under a lock; do not retain shared static pointers."
+    },
+    "refs": [
+      "https://man7.org/linux/man-pages/man3/pthread_key_create.3p.html"
+    ],
+    "lab": null
+  },
+  {
+    "id": "12-cancel",
+    "chapter": "12",
+    "sections": "12.7",
+    "title": {
+      "zh": "延迟取消与清理处理程序",
+      "en": "Deferred cancellation and cleanup"
+    },
+    "mechanism": {
+      "zh": "pthread_cancel 发取消请求；默认 enabled/deferred，在取消点响应。pthread_cleanup_push/pop 按配对作用域注册清理，在取消或指定 pop 时释放锁/资源。异步取消可能发生在几乎任意点，普通应用很难保持一致性。合作式停止通常更清晰：设置关闭谓词、唤醒等待、join。",
+      "en": "pthread_cancel sends a request; default enabled/deferred responds at cancellation points. pthread_cleanup_push/pop register paired-scope cleanup for cancellation or selected pop, releasing resources/locks. Async cancellation may happen almost anywhere and is hard to make safe. Cooperative shutdown is clearer: set closed predicate, wake waiters, join."
+    },
+    "boundary": {
+      "zh": "条件变量取消会按契约重新取得 mutex 后运行清理；清理 handler 应匹配实际持有状态。不能把 cancel 当强杀线程后的安全继续。",
+      "en": "Cancellation during cond wait reacquires the mutex before cleanup per contract; handlers must match actual ownership. cancel is not safe arbitrary thread killing."
+    },
+    "exercise": {
+      "zh": "线程在持锁后进入 read 取消点，被取消会怎样？",
+      "en": "A thread holds a mutex then reaches a read cancellation point. What can cancellation do?"
+    },
+    "solution": {
+      "zh": "若没有清理协议，锁可能遗留导致其他线程阻塞。避免持锁阻塞 I/O，或注册正确清理/管理取消状态。",
+      "en": "Without cleanup the lock may remain held and block peers. Avoid blocking I/O under locks or register cleanup/manage cancel state."
+    },
+    "refs": [
+      "https://man7.org/linux/man-pages/man3/pthread_cancel.3.html"
+    ],
+    "lab": null
+  },
+  {
+    "id": "12-sigfork",
+    "chapter": "12",
+    "sections": "12.8, 12.9",
+    "title": {
+      "zh": "多线程信号路由与 fork 后约束",
+      "en": "Thread signal routing and post-fork constraints"
+    },
+    "mechanism": {
+      "zh": "线程继承创建者的信号掩码，处置由进程共享；进程定向信号可交付任意合格线程。常见方案是创建工作线程前屏蔽管理信号，再由专门线程 sigwait 同步处理。多线程 fork 后仅保留调用线程，其他线程持有的锁可能永远不释放；直到 exec 前只执行允许的 async-signal-safe 操作。",
+      "en": "Threads inherit the creator's mask and share process dispositions. Process-directed signals can reach any eligible thread. A common pattern blocks management signals before spawning workers and consumes them with sigwait in one thread. After multithreaded fork only the caller survives; other threads' locks may remain held. Until exec, perform only permitted async-signal-safe operations."
+    },
+    "boundary": {
+      "zh": "pthread_atfork 可协调已知锁，却无法一般性修复所有第三方库状态。优先 posix_spawn 或简单子进程启动路径。",
+      "en": "pthread_atfork can coordinate known locks but cannot generally repair all third-party library state. Prefer posix_spawn or a minimal child path."
+    },
+    "exercise": {
+      "zh": "为什么子进程 fork 后 printf 可能死锁？",
+      "en": "Why could printf deadlock in a child after multithreaded fork?"
+    },
+    "solution": {
+      "zh": "父的另一个线程可能在 fork 时持有 stdio 内部锁，子中该线程消失但锁状态仍存在。",
+      "en": "Another parent thread may hold an stdio lock at fork; the thread disappears in the child but its lock state can remain."
+    },
+    "refs": [
+      "https://man7.org/linux/man-pages/man3/pthread_atfork.3.html"
+    ],
+    "lab": null
+  },
+  {
+    "id": "12-io",
+    "chapter": "12",
+    "sections": "12.10",
+    "title": {
+      "zh": "线程共享 I/O 与 fd 生命周期",
+      "en": "Threaded I/O and descriptor lifetime"
+    },
+    "mechanism": {
+      "zh": "线程共享同一个进程 fd 表，任何线程 close(fd) 都可能影响其他线程。fd 数字可快速复用，另一个线程继续使用旧数字可能访问新资源。用所有权、引用计数、事件循环单线程所有者或明确停止/等待协议控制关闭。共享 OFD 偏移用 pread/pwrite 或完整临界区保护。",
+      "en": "Threads share the process fd table. Any thread's close(fd) can affect peers. Descriptor numbers can be reused quickly, so a stale user may access a new resource. Control close using ownership, reference counting, single-owner event loops or explicit stop/join protocols. Protect shared offsets with pread/pwrite or a whole critical section."
+    },
+    "boundary": {
+      "zh": "一个线程关闭正在另一线程阻塞 I/O 的 fd 的行为依系统而异，不应把 close 当通用取消机制。",
+      "en": "Closing an fd during another thread's blocked I/O has platform-specific behavior; do not use close as generic cancellation."
+    },
+    "exercise": {
+      "zh": "为什么用 atomic int 保存 fd 仍不能消除 close/open 复用竞态？",
+      "en": "Why doesn't storing an fd in an atomic int eliminate close/open reuse races?"
+    },
+    "solution": {
+      "zh": "原子变量只能保证数字读写，不保证该引用在系统调用期间仍有效；需要持有资源生命周期的同步协议。",
+      "en": "Atomic storage protects the number, not validity of the kernel reference throughout a syscall. A lifetime synchronization protocol is needed."
+    },
+    "refs": [
+      "https://man7.org/linux/man-pages/man2/close.2.html"
+    ],
+    "lab": null
+  },
+  {
+    "id": "13-daemon",
+    "chapter": "13",
+    "sections": "13.2, 13.3",
+    "title": {
+      "zh": "传统守护进程的资源重置",
+      "en": "Traditional daemon resource reset"
+    },
+    "mechanism": {
+      "zh": "传统 daemon 先 fork 脱离调用 shell，再 setsid 建独立会话；必要时第二次 fork 防止重新取得控制终端。明确 cwd、umask、保留 fd，重定向 0/1/2，初始化日志和身份。每步处理失败，不能把一段模板无条件复制到所有部署环境。",
+      "en": "Traditional daemons fork away from the invoking shell, then setsid creates a new session; a second fork may prevent acquiring a controlling terminal. Specify cwd, umask, retained fds, redirection, logging and identity. Handle failures at every step rather than copying a template into every environment."
+    },
+    "boundary": {
+      "zh": "在 systemd/launchd 等监督器下，前台运行通常更可观察，不应自动 double-fork。",
+      "en": "Under supervisors like systemd/launchd, foreground operation is usually more observable; avoid automatic double-fork."
+    },
+    "exercise": {
+      "zh": "为什么 daemon 将 cwd 留在可卸载挂载点可能造成问题？",
+      "en": "Why can a daemon keeping cwd on an unmountable filesystem cause trouble?"
+    },
+    "solution": {
+      "zh": "cwd 持有目录引用，可能妨碍卸载；服务应选择明确工作目录或使用目录 fd 管理依赖。",
+      "en": "cwd holds a directory reference that can obstruct unmounting. Use an explicit working directory or managed dirfds."
+    },
+    "refs": [
+      "https://man7.org/linux/man-pages/man7/daemon.7.html"
+    ],
+    "lab": null
+  },
+  {
+    "id": "13-logging",
+    "chapter": "13",
+    "sections": "13.4",
+    "title": {
+      "zh": "结构化错误日志与采集边界",
+      "en": "Error logging and collection boundaries"
+    },
+    "mechanism": {
+      "zh": "syslog/openlog/closelog 提供 facility 与 priority 的日志接口。服务也可写 stdout/stderr 由监督器采集。日志应包含时间点、请求/任务 ID、错误码、操作与结果，区分用户数据和格式字符串。错误传播需要原始 errno；高频失败应限速，避免日志造成额外资源耗尽。",
+      "en": "syslog/openlog/closelog provide facility and priority. A service can log stdout/stderr for supervisor collection. Include timestamp, request/job ID, error code, operation and result; separate user data from format strings. Preserve original errno and rate-limit repeated failures to avoid resource exhaustion."
+    },
+    "boundary": {
+      "zh": "日志写成功不保证持久化或远端采集成功。秘密和用户数据应按最小必要原则记录。",
+      "en": "Successful logging does not guarantee persistence or remote collection. Record secrets/user data only when necessary and appropriate."
+    },
+    "exercise": {
+      "zh": "服务在 ENOSPC 后继续把每个请求错误写入同一磁盘日志，会怎样？",
+      "en": "What happens if a service logs every ENOSPC failure to the same full disk?"
+    },
+    "solution": {
+      "zh": "写日志也可能失败并增加开销。需要降级输出、限速、告警与明确错误传播，不能依赖无限日志缓冲。",
+      "en": "Logging may fail too and add load. Degrade output, rate-limit, alert and propagate errors explicitly rather than buffer without bound."
+    },
+    "refs": [
+      "https://man7.org/linux/man-pages/man3/syslog.3.html"
+    ],
+    "lab": null
+  },
+  {
+    "id": "13-singleton",
+    "chapter": "13",
+    "sections": "13.5",
+    "title": {
+      "zh": "单实例：锁而非 PID 文件",
+      "en": "Singletons: locks rather than PID files"
+    },
+    "mechanism": {
+      "zh": "PID 文件只存某次运行的数字，存在与否都不能原子判断实例。打开受控目录的锁文件，获取进程关联记录锁或平台 flock，并在整个服务生命周期持有相应描述符。竞争者获取失败即退出或报告状态；实际所有权来自锁，而非文件内容。",
+      "en": "A PID file stores a numeric identity from one run; existence is not an atomic singleton test. Open a lock file in a controlled directory and hold a record lock or platform flock for the service lifetime. Contenders fail or report status if they cannot acquire it. Ownership comes from the lock, not text contents."
+    },
+    "boundary": {
+      "zh": "传统 fcntl 进程锁可因同一进程关闭该文件任一 fd 释放；flock/OFD 锁语义不同。不要在锁存续期间删除锁路径再创建新 inode。",
+      "en": "Traditional fcntl locks can be released by closing any fd for that file in the process; flock/OFD semantics differ. Do not unlink the lock path and recreate another inode while locked."
+    },
+    "exercise": {
+      "zh": "为什么两个进程先检测 pidfile 不存在再创建，仍可能都启动？",
+      "en": "Why can two processes both start after checking that a pidfile is absent?"
+    },
+    "solution": {
+      "zh": "检查与创建之间有竞态。独占创建或持锁提供原子仲裁；锁更适合处理异常退出后的自动释放。",
+      "en": "Check/create is racy. Exclusive creation or locking provides atomic arbitration; held locks better handle release after abnormal exit."
+    },
+    "refs": [
+      "https://man7.org/linux/man-pages/man2/fcntl_locking.2.html"
+    ],
+    "lab": null
+  },
+  {
+    "id": "13-conventions",
+    "chapter": "13",
+    "sections": "13.6",
+    "title": {
+      "zh": "后台服务约定与可管理性",
+      "en": "Daemon conventions and manageability"
+    },
+    "mechanism": {
+      "zh": "服务的配置、状态目录、日志、运行身份和工作目录应明确。常见约定为 SIGTERM 停止、SIGHUP 重新加载（仅当程序定义并实现），退出码表达正常/配置错误/运行失败。重新加载采用先验证新配置、原子替换有效状态，失败时保留旧配置。",
+      "en": "Specify configuration, state directories, logs, identity and cwd. Common conventions are SIGTERM shutdown, SIGHUP reload only when defined, and exit codes for success/config/runtime failures. Reload by validating new configuration then atomically replacing live state; retain the old config on failure."
+    },
+    "boundary": {
+      "zh": "不要把信号 handler 当重新加载执行线程；handler 通知主循环，主循环验证和交换。",
+      "en": "Do not perform reload inside the signal handler; notify the main loop, which validates and swaps state."
+    },
+    "exercise": {
+      "zh": "新配置解析失败，是否应该先清除旧配置？",
+      "en": "If new configuration fails parsing, should the old config be cleared first?"
+    },
+    "solution": {
+      "zh": "不。先准备完整新状态，校验后交换；失败保留旧配置并记录原因。",
+      "en": "No. Prepare complete new state, validate and swap; retain old config on failure and report the cause."
+    },
+    "refs": [
+      "https://man7.org/linux/man-pages/man7/daemon.7.html"
+    ],
+    "lab": null
+  },
+  {
+    "id": "13-server",
+    "chapter": "13",
+    "sections": "13.7",
+    "title": {
+      "zh": "客户端/服务器模型与负载边界",
+      "en": "Client/server model and load boundaries"
+    },
+    "mechanism": {
+      "zh": "客户端通过 IPC 或网络发送请求，服务器监听、认证、解析并分发；可以每连接进程、线程池或单事件循环处理，选择取决于隔离、并发与成本。协议必须定义消息边界、错误、超时、身份及资源上限。入站请求经有界队列或背压调节，避免无界创建线程/进程。",
+      "en": "Clients send requests over IPC/network; servers listen, authenticate, parse and dispatch. Per-connection processes, thread pools or an event loop trade isolation, concurrency and cost. Define framing, errors, deadlines, identity and resource bounds. Control intake with bounded queues or backpressure rather than unbounded threads/processes."
+    },
+    "boundary": {
+      "zh": "监听 backlog 不是应用层容量；还要限制活动连接、消息大小、排队与处理时间。",
+      "en": "Listen backlog is not application capacity; also bound active connections, message size, queueing and processing time."
+    },
+    "exercise": {
+      "zh": "线程池已满、任务队列也满时，应如何处理新请求？",
+      "en": "What should happen when the worker pool and task queue are full?"
+    },
+    "solution": {
+      "zh": "按协议拒绝、暂停读取或返回重试提示；设置超时与上限，避免把过载转成内存崩溃。",
+      "en": "Reject, pause reads or return a retry indication according to protocol; enforce timeouts and bounds rather than convert overload into OOM."
+    },
+    "refs": [
+      "https://man7.org/linux/man-pages/man2/listen.2.html"
+    ],
+    "lab": null
+  },
+  {
+    "id": "13-supervision",
+    "chapter": "13",
+    "sections": "13.2–13.7 + modern",
+    "title": {
+      "zh": "现代监督器与就绪检查",
+      "en": "Modern supervision and readiness"
+    },
+    "mechanism": {
+      "zh": "现代服务常由 systemd、launchd 或容器监督器管理，程序在前台运行并表达退出状态。启动、就绪、存活、停止是独立状态；初始化依赖和恢复数据后才 ready。关闭先撤销就绪、停止接收，再限时排空，保存必要状态并关闭资源。监督器按策略重启与限流。",
+      "en": "Modern services often run foreground under systemd, launchd or container supervisors and report exit status. Startup, readiness, liveness and shutdown are separate states. Become ready after dependencies and recovery. On shutdown withdraw readiness, stop intake, drain with deadline, persist necessary state and close. Supervisors apply restart and throttling policies."
+    },
+    "boundary": {
+      "zh": "进程活着不证明能服务；错误重启策略可制造重启风暴。配置最小权限与资源边界。",
+      "en": "Process existence is not proof of readiness; poor restart policy can create storms. Configure least privilege and resource boundaries."
+    },
+    "exercise": {
+      "zh": "数据库仍在恢复时，health endpoint 应如何报告？",
+      "en": "How should a health endpoint report while the database is recovering?"
+    },
+    "solution": {
+      "zh": "liveness 可正常，但 readiness 应失败直到服务可正确处理请求；区分恢复中与不可恢复错误。",
+      "en": "Liveness may be healthy while readiness fails until requests can be handled correctly; distinguish recovery from fatal failure."
+    },
+    "refs": [
+      "https://www.freedesktop.org/software/systemd/man/latest/systemd.service.html"
+    ],
+    "lab": null
+  },
+  {
+    "id": "13-shutdown",
+    "chapter": "13",
+    "sections": "13.3, 13.7 + modern",
+    "title": {
+      "zh": "优雅关闭、排空和不确定结果",
+      "en": "Graceful shutdown, draining and uncertain outcomes"
+    },
+    "mechanism": {
+      "zh": "SIGTERM 到来时把服务状态从 accepting 转为 draining；停止新连接/任务，通知工作线程关闭队列，允许已开始工作在期限内结束。超时后取消或保留可恢复任务，记录外部副作用是否确认，join 线程并按所有权关闭 fd。正常退出后监督器可以重新启动。",
+      "en": "On SIGTERM move from accepting to draining; stop new connections/jobs, close work queues and notify workers, allow in-flight work until deadline. On timeout cancel or preserve recoverable jobs, record whether external effects are confirmed, join threads and close fds according to ownership. A supervisor can restart after exit."
+    },
+    "boundary": {
+      "zh": "本地取消不意味着远端操作取消。响应丢失或强制退出需记录未知状态并协调。",
+      "en": "Local cancellation does not imply remote cancellation. Lost responses/forced exit need an unknown state and reconciliation."
+    },
+    "exercise": {
+      "zh": "worker 发送外部请求后收到 SIGTERM，应该直接重试还是丢弃？",
+      "en": "A worker sends an external request then gets SIGTERM. Retry or discard immediately?"
+    },
+    "solution": {
+      "zh": "都不能默认。先记录尝试与唯一 ID，查询远端结果或按幂等协议恢复；无法确定则进入协调状态。",
+      "en": "Neither by default. Record attempt and stable ID; query or recover under an idempotency protocol; reconcile if uncertain."
+    },
+    "refs": [
+      "https://man7.org/linux/man-pages/man7/signal.7.html"
+    ],
+    "lab": null
+  },
+  {
+    "id": "14-nonblock",
+    "chapter": "14",
+    "sections": "14.2",
+    "title": {
+      "zh": "非阻塞 I/O 与状态推进",
+      "en": "Nonblocking I/O and state advancement"
+    },
+    "mechanism": {
+      "zh": "O_NONBLOCK 让本应阻塞的读写尽快返回；EAGAIN/EWOULDBLOCK 表示当前不能推进，非永久错误。读写正返回值推进缓冲位置，EOF 或连接错误转移到关闭状态。每个连接保存输入解析状态和未发送队列，等待相关事件再继续。",
+      "en": "O_NONBLOCK makes would-block transfers return promptly; EAGAIN/EWOULDBLOCK means no progress now, not permanent failure. Positive results advance buffer positions; EOF/connection errors move toward closure. Each connection retains parser state and unsent output, then waits for relevant events."
+    },
+    "boundary": {
+      "zh": "O_NONBLOCK 是 OFD 状态，dup 后共享；普通文件可能不提供预期的异步磁盘语义。避免 EAGAIN 忙循环。",
+      "en": "O_NONBLOCK is OFD state shared by dup. Regular files may not provide expected async disk semantics; avoid spinning on EAGAIN."
+    },
+    "exercise": {
+      "zh": "非阻塞 send 返回3，而还有5字节，下一次应发送什么？",
+      "en": "Nonblocking send returns 3 with 5 bytes remaining. What do you send next?"
+    },
+    "solution": {
+      "zh": "保留剩余5字节和当前位置，等可写后继续；不要从头重发。",
+      "en": "Retain the five-byte remainder and position, resume on writability; do not resend from the beginning."
+    },
+    "refs": [
+      "https://man7.org/linux/man-pages/man2/fcntl.2.html"
+    ],
+    "lab": null
+  },
+  {
+    "id": "14-locking",
+    "chapter": "14",
+    "sections": "14.3",
+    "title": {
+      "zh": "记录锁、区间与所有者",
+      "en": "Record locks, ranges and ownership"
+    },
+    "mechanism": {
+      "zh": "fcntl F_SETLK 尝试字节区间锁，F_SETLKW 等待；struct flock 描述起点、长度、读/写/解锁类型和基准。读锁可共享，写锁排斥冲突区间。传统 POSIX 锁按进程关联，同一进程关闭任何指向该文件 fd 可能释放锁；Linux OFD 锁与 flock 是不同所有权模型。",
+      "en": "fcntl F_SETLK attempts byte-range locks, F_SETLKW waits; struct flock specifies start, length, read/write/unlock type and whence. Read locks can share; write locks exclude conflicting ranges. Traditional POSIX locks are process-associated and closing any fd for that file in the process may release them. Linux OFD locks and flock have different ownership."
+    },
+    "boundary": {
+      "zh": "协作锁仅约束遵守协议的进程；不能自动阻止非合作写入。锁和持久事务是独立问题。",
+      "en": "Advisory locks constrain cooperating processes only; they do not automatically stop noncooperating writes. Locks and durable transactions differ."
+    },
+    "exercise": {
+      "zh": "同进程 open 同一文件两次，第一 fd 持传统记录锁，关闭第二 fd 后锁如何？",
+      "en": "Same process opens one file twice, first fd holds a traditional record lock; what after closing second fd?"
+    },
+    "solution": {
+      "zh": "传统 POSIX 记录锁可能全部释放。锁生命周期须按所有权模型设计，不能假设每 fd 独立。",
+      "en": "Traditional POSIX record locks may all be released. Design lifetime around lock ownership, not assumed per-fd independence."
+    },
+    "refs": [
+      "https://man7.org/linux/man-pages/man2/fcntl_locking.2.html"
+    ],
+    "lab": null
+  },
+  {
+    "id": "14-select",
+    "chapter": "14",
+    "sections": "14.4.1",
+    "title": {
+      "zh": "select/pselect 与信号等待竞态",
+      "en": "select/pselect and signal wait races"
+    },
+    "mechanism": {
+      "zh": "select 接收读、写、异常 fd_set，nfds 为最大 fd+1；调用后集合只保留就绪成员，需要重新构造。FD_SETSIZE 限制集合可表示的 fd。pselect 可原子替换信号掩码并等待，消除先检查信号标志再进入 select 的窗口。就绪表示操作有机会推进，而非完整消息已到达。",
+      "en": "select receives read/write/exception fd_sets; nfds is max fd+1. It modifies sets to ready members, so rebuild them. FD_SETSIZE limits representable fds. pselect can atomically swap signal masks and wait, avoiding check-then-select lost wakeups. Readiness means an opportunity to progress, not a complete message."
+    },
+    "boundary": {
+      "zh": "超时参数的更新行为依平台/接口，不依赖旧值重用。事件后 read/write 仍需处理短传输和 EAGAIN。",
+      "en": "Timeout mutation varies by platform/API; do not blindly reuse old values. Handle partial transfer and EAGAIN after readiness."
+    },
+    "exercise": {
+      "zh": "为什么 select 循环中每次必须重新 FD_SET？",
+      "en": "Why reconstruct FD_SET every select iteration?"
+    },
+    "solution": {
+      "zh": "select 将输入集合改写为输出就绪集合，未就绪成员已被清除。保留主集合并复制到工作集合。",
+      "en": "select overwrites input sets with ready members, clearing others. Keep master sets and copy into working sets."
+    },
+    "refs": [
+      "https://man7.org/linux/man-pages/man2/select.2.html"
+    ],
+    "lab": null
+  },
+  {
+    "id": "14-poll",
+    "chapter": "14",
+    "sections": "14.4.2 + modern",
+    "title": {
+      "zh": "poll、epoll、kqueue 与就绪语义",
+      "en": "poll, epoll, kqueue and readiness"
+    },
+    "mechanism": {
+      "zh": "poll 以 pollfd 数组注册事件，revents 返回 POLLIN/POLLOUT/POLLHUP/POLLERR 等；挂断可与可读同时出现，先消费剩余数据。Linux epoll 和 BSD kqueue 提供可扩展注册/通知机制；边缘触发通常要求读到 EAGAIN，或显式安排继续处理，同时控制每连接预算以维持公平。",
+      "en": "poll uses pollfd arrays and returns POLLIN/POLLOUT/POLLHUP/POLLERR in revents. Hangup can coexist with readable data; drain remaining bytes first. Linux epoll and BSD kqueue provide scalable registration/notification. Edge triggering typically requires draining to EAGAIN or explicitly rescheduling, with per-connection budgets for fairness."
+    },
+    "boundary": {
+      "zh": "就绪可能在执行前消失；可写不等于整个响应可发送。非阻塞 connect 结束必须读取 SO_ERROR。",
+      "en": "Readiness may disappear before I/O; writable does not mean a whole response fits. Check SO_ERROR after nonblocking connect completion."
+    },
+    "exercise": {
+      "zh": "EPOLLET 通知后只读1字节，缓冲还有100字节，为什么可能挂住？",
+      "en": "After EPOLLET readiness you read one byte and leave 100. Why can it stall?"
+    },
+    "solution": {
+      "zh": "缓冲仍处于可读状态，没有新的从不可读到可读边沿。持续读至 EAGAIN 或明确重新排入用户态处理队列。",
+      "en": "The buffer remains readable without a new edge. Drain to EAGAIN or explicitly reschedule remaining work."
+    },
+    "refs": [
+      "https://man7.org/linux/man-pages/man7/epoll.7.html"
+    ],
+    "lab": null
+  },
+  {
+    "id": "14-aio",
+    "chapter": "14",
+    "sections": "14.5",
+    "title": {
+      "zh": "完成式异步 I/O 与请求生命周期",
+      "en": "Completion I/O and request lifetime"
+    },
+    "mechanism": {
+      "zh": "System V、BSD 和 POSIX AIO 有历史差异。POSIX aio_read/aio_write 提交 aiocb，应用保留请求及缓冲，aio_error 检查是否完成，aio_return 取得最终结果，aio_suspend 等待，取消有明确限制。Linux io_uring 使用提交/完成队列；与 readiness 不同，完成通知携带操作结果，不只是可尝试信号。",
+      "en": "System V, BSD and POSIX AIO have historical differences. POSIX aio_read/aio_write submit an aiocb; retain it and buffer, use aio_error for completion, aio_return for final result, aio_suspend to wait, and respect cancellation limits. Linux io_uring uses submission/completion queues; completion carries operation results, not just readiness."
+    },
+    "boundary": {
+      "zh": "异步 API 不保证底层完全无阻塞线程或无限并发。完成前不能释放/复用请求缓冲，取消也未必成功。",
+      "en": "Async APIs do not promise zero blocking workers or unlimited concurrency. Do not reuse/free request buffers before completion; cancellation may fail."
+    },
+    "exercise": {
+      "zh": "提交 aio_write 后立即 free(buf) 是否安全？",
+      "en": "Is free(buf) immediately after aio_write submission safe?"
+    },
+    "solution": {
+      "zh": "不安全。内核或实现可能尚未消费缓冲；保留直到确认请求结束，包括失败和取消结果。",
+      "en": "No. The kernel or implementation may not have consumed it; retain until confirmed completion, including failure/cancel outcomes."
+    },
+    "refs": [
+      "https://man7.org/linux/man-pages/man7/aio.7.html"
+    ],
+    "lab": null
+  },
+  {
+    "id": "14-vectors",
+    "chapter": "14",
+    "sections": "14.6, 14.7",
+    "title": {
+      "zh": "分散聚集 I/O 与完整传输助手",
+      "en": "Scatter/gather I/O and exact-transfer helpers"
+    },
+    "mechanism": {
+      "zh": "readv/writev 接收 iovec 数组，将多个缓冲作为一次逻辑请求，减少系统调用和拼接复制。返回仍是总字节数，部分传输可能停在某段中间，需推进数组索引和段内偏移。readn/writen 等助手定义“最多”或“恰好” N 字节的协议：EOF、EINTR、错误和部分成功必须可区分。",
+      "en": "readv/writev take iovec arrays as one request, reducing syscalls and concatenation. Return value is total bytes; a partial transfer may stop mid-segment, so advance vector index and intra-segment offset. readn/writen helpers must define at-most vs exact N bytes, distinguishing EOF, EINTR, errors and partial success."
+    },
+    "boundary": {
+      "zh": "对非阻塞 fd，完整传输助手不能无限等待；要返回可恢复状态或交给事件循环。单次 writev 也不自动形成任意大小原子消息。",
+      "en": "On nonblocking fds exact-transfer helpers must not wait indefinitely; return resumable state or yield to the event loop. One writev does not make arbitrarily large atomic messages."
+    },
+    "exercise": {
+      "zh": "iovec 长度 [4,6,3]，writev 返回7，如何重建剩余向量？",
+      "en": "iovec lengths [4,6,3], writev returns 7. What remains?"
+    },
+    "solution": {
+      "zh": "第一段耗尽，第二段跳过3字节剩3，第三段完整3；剩余向量长度 [3,3]。",
+      "en": "First consumed, second advances three bytes with three left, third remains three; residual lengths [3,3]."
+    },
+    "refs": [
+      "https://man7.org/linux/man-pages/man2/readv.2.html"
+    ],
+    "lab": null
+  },
+  {
+    "id": "14-mmap",
+    "chapter": "14",
+    "sections": "14.8",
+    "title": {
+      "zh": "内存映射、页故障与同步",
+      "en": "Memory mappings, page faults and synchronization"
+    },
+    "mechanism": {
+      "zh": "mmap 建立虚拟地址区间映射，offset 要按页对齐；返回 MAP_FAILED 表示失败。MAP_SHARED 的写入可影响共享文件页，MAP_PRIVATE 写时复制；匿名映射无普通文件后备。首次访问可能缺页，文件截短后访问失去后备的页可 SIGBUS。munmap 解除映射，msync 同步映射范围，持久化仍遵守文件/目录及平台契约。",
+      "en": "mmap creates a virtual-address mapping with page-aligned offset; MAP_FAILED signals error. MAP_SHARED writes can affect shared file pages, MAP_PRIVATE uses COW, anonymous mappings lack normal file backing. First access may fault; truncating a mapped file can cause SIGBUS beyond backing. munmap removes mapping; msync synchronizes ranges, while durability still follows file/directory/platform contracts."
+    },
+    "boundary": {
+      "zh": "关闭原 fd 通常不解除已有 mmap。共享映射不是同步机制，跨线程/进程更新需锁或原子协议。",
+      "en": "Closing the original fd normally does not unmap it. Shared mappings are not synchronization; concurrent updates need locks/atomic protocols."
+    },
+    "exercise": {
+      "zh": "MAP_PRIVATE 修改后调用 msync，会把私有数据写回原文件吗？",
+      "en": "Does msync on a modified MAP_PRIVATE mapping write private changes back to the original file?"
+    },
+    "solution": {
+      "zh": "不应这样期待。MAP_PRIVATE 的修改为进程私有写时复制，不是共享文件写入协议。",
+      "en": "Do not expect that. MAP_PRIVATE modifications are private COW, not shared file writes."
+    },
+    "refs": [
+      "https://man7.org/linux/man-pages/man2/mmap.2.html"
+    ],
+    "lab": "python3 - <<'PY'\nimport mmap\nwith open('data','w+b') as f:\n f.write(b'ABC'); f.flush()\n with mmap.mmap(f.fileno(),3,access=mmap.ACCESS_COPY) as m:\n  m[0:1]=b'Z'; print(m[:])\n f.seek(0); print(f.read())\nPY"
+  }
+]

@@ -1,4 +1,4 @@
-name: Build and deploy UNIX Systems Lab
+name: Build and deploy textbook
 on:
   push:
     branches: [master]
@@ -9,42 +9,41 @@ permissions:
   id-token: write
 concurrency:
   group: pages
-  cancel-in-progress: true
+  cancel-in-progress: false
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - name: Validate curriculum and JavaScript
+      - name: Validate course and run executable labs
         run: |
           node --check docs/app.js
+          node --check docs/workbench.js
           node scripts/check.mjs
           sh scripts/check-examples.sh
-      - name: Get pinned Archify
+          python3 scripts/check-projects.py
+      - name: Checkout Archify (pinned)
         uses: actions/checkout@v4
         with:
           repository: tt-a1i/archify
           ref: b42e7d7fd769f47159b5894609b25201b4ce6064
-          path: .vendor/archify
-          persist-credentials: false
-      - name: Generate and validate native maps
-        id: maps
-        continue-on-error: true
-        run: ARCHIFY_CLI="$PWD/.vendor/archify/archify/bin/archify.mjs" node scripts/build-archify.mjs
-      - name: Archive diagram evidence
+          path: .archify
+      - name: Generate native teaching explainers
+        run: node scripts/build-archify.mjs
+      - name: Install browser test driver
+        run: npm install --no-save --no-package-lock --no-audit --no-fund playwright@1.51.1
+      - name: Browser acceptance
+        run: node scripts/check-browser.mjs
+      - uses: actions/upload-artifact@v4
         if: always()
-        uses: actions/upload-artifact@v4
         with:
-          name: archify-build-evidence
-          path: build/archify/
-          if-no-files-found: warn
-      - name: Report map status
-        if: steps.maps.outcome == 'failure'
-        run: echo "::warning::Some native Archify diagrams did not pass. Only validated maps are linked."
+          name: visual-review
+          path: build/screenshots/
+          if-no-files-found: ignore
       - uses: actions/upload-pages-artifact@v3
         with:
           path: docs
@@ -55,11 +54,5 @@ jobs:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
-      - name: Configure Pages (attempt initial enablement)
-        uses: actions/configure-pages@v5
-        continue-on-error: true
-        with:
-          enablement: true
-      - name: Deploy
-        id: deployment
+      - id: deployment
         uses: actions/deploy-pages@v4

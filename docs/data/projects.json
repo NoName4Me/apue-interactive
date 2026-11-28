@@ -1,0 +1,166 @@
+[
+  {
+    "id": "shell",
+    "title": {
+      "zh": "01 / 最小作业控制 Shell",
+      "en": "01 / Minimal job-control shell"
+    },
+    "description": {
+      "zh": "C 实现的有限命令解释器：支持管道、前后台进程组、jobs/fg/bg、cd 和退出状态。使用启动门管道协调子进程，父进程建立作业组并移交终端后才让子进程执行。",
+      "en": "A bounded C shell with pipelines, foreground/background groups, jobs/fg/bg, cd and exit status. A startup-gate pipe releases children only after grouping and terminal handoff."
+    },
+    "files": [
+      "shell.c"
+    ],
+    "run": "cc -std=c11 -Wall -Wextra -Werror shell.c -o unixsh\n./unixsh\n# in unixsh, spaces around operators:\nprintf hello | wc -c\nsleep 20 &\njobs\nfg %2\nexit",
+    "invariants": [
+      {
+        "zh": "每个管道成员加入同一个进程组；关闭不用的 pipe 端。",
+        "en": "All pipeline members join one group; close unused pipe ends."
+      },
+      {
+        "zh": "前台终端归作业，结束或停止后归还 shell。",
+        "en": "Foreground terminal goes to job and returns on stop/exit."
+      },
+      {
+        "zh": "等待整个进程组；后台回收发生在命令循环边界。",
+        "en": "Wait for entire group; reap background jobs at command-loop boundaries."
+      }
+    ],
+    "limits": {
+      "zh": "教学子集：只解析空白分隔词，不支持引号、变量展开、重定向、globbing 或完整 POSIX shell 语法；退出会结束尚存作业。",
+      "en": "Educational subset: whitespace tokens only; no quoting, expansion, redirection, globbing or full POSIX shell grammar. Exit terminates remaining jobs."
+    },
+    "units": [
+      "08-fork",
+      "08-races",
+      "09-groups",
+      "09-jobs",
+      "09-pipeline",
+      "15-pipes"
+    ]
+  },
+  {
+    "id": "tcp",
+    "title": {
+      "zh": "02 / 有界非阻塞 TCP 服务",
+      "en": "02 / Bounded nonblocking TCP server"
+    },
+    "description": {
+      "zh": "C 实现的 loopback 多连接服务。用 poll 管理 16 个固定连接槽，每个连接维护长度前缀帧的输入进度和输出进度。每连接最多一个在途帧，以暂停读取形成背压。",
+      "en": "A C loopback server using poll and 16 fixed connection slots. Each tracks length-prefixed input/output progress. One in-flight frame per connection implements backpressure by pausing reads."
+    },
+    "files": [
+      "server.c"
+    ],
+    "run": "cc -std=c11 -Wall -Wextra -Werror server.c -o server\n./server 0\n# Another terminal, use the printed port:\npython3 -c 'import socket,struct; s=socket.create_connection((\"127.0.0.1\",12345)); s.sendall(struct.pack(\"!I\",3)+b\"abc\"); print(s.makefile(\"rb\").read(7)); s.close()'",
+    "invariants": [
+      {
+        "zh": "4 字节网络字节序长度，最大 1024 字节；拒绝超限帧。",
+        "en": "Four-byte big-endian length, max 1024 bytes; reject oversize frames."
+      },
+      {
+        "zh": "短读写推进各自游标；输出未清空时不接收下一帧。",
+        "en": "Advance partial read/write cursors; do not accept next frame until output drains."
+      },
+      {
+        "zh": "SIGTERM 停止接受并在两秒预算内排空已准备的响应。",
+        "en": "SIGTERM stops intake and drains prepared responses within a two-second budget."
+      }
+    ],
+    "limits": {
+      "zh": "示例仅监听 127.0.0.1；端口示例 12345 要替换成实际输出。未实现 TLS、认证、空闲超时和生产级过载策略。",
+      "en": "Loopback only; replace example port 12345 with actual output. No TLS, authentication, idle timeout or production overload policy."
+    },
+    "units": [
+      "03-transfer",
+      "14-nonblock",
+      "14-poll",
+      "16-connect",
+      "16-transfer",
+      "16-shutdown"
+    ]
+  },
+  {
+    "id": "kv",
+    "title": {
+      "zh": "03 / 可恢复的追加日志 KV",
+      "en": "03 / Recoverable append-only KV"
+    },
+    "description": {
+      "zh": "独立 C 实现：自定义定长记录头、显式字节序、FNV-1a 检错、内存键索引、删除 tombstone 与 POSIX 文件锁。扫描有效日志重建索引；写入时恢复不完整尾部。",
+      "en": "Original C implementation: fixed record header, explicit byte order, FNV-1a error detection, in-memory key index, tombstones and POSIX locks. Rebuild from valid records and repair incomplete tails before writes."
+    },
+    "files": [
+      "kv.c"
+    ],
+    "run": "cc -std=c11 -Wall -Wextra -Werror kv.c -o kv\n./kv put name unix\n./kv get name\n./kv put empty ''\n./kv del name\n./kv list",
+    "invariants": [
+      {
+        "zh": "索引仅指向已通过完整记录校验的文件位置。",
+        "en": "Index refers only to complete, validated records."
+      },
+      {
+        "zh": "合作进程使用同一文件锁，修改持写锁并同步后确认。",
+        "en": "Cooperating processes share a file-lock protocol; mutations hold write lock and sync before ack."
+      },
+      {
+        "zh": "明确的不完整尾部可丢弃；完整但校验失败的记录报损坏。",
+        "en": "Incomplete tail can be discarded; a complete bad record is reported as corruption."
+      }
+    ],
+    "limits": {
+      "zh": "单记录提交，CLI 文本键值；没有压缩、事务组、并发快照或加密完整性。测试截断不是物理掉电认证。",
+      "en": "Single-record commits and CLI text keys/values. No compaction, multi-record transactions, concurrent snapshots or cryptographic integrity. Truncation tests are not power-loss certification."
+    },
+    "units": [
+      "03-durability",
+      "14-locking",
+      "20-api",
+      "20-layout",
+      "20-recovery",
+      "20-implementation"
+    ]
+  },
+  {
+    "id": "spool",
+    "title": {
+      "zh": "04 / 持久任务服务与模拟远端",
+      "en": "04 / Durable job service and mock remote"
+    },
+    "description": {
+      "zh": "Python 标准库实现的本地客户端、HTTP 接收服务、持久 spool、独立 worker 与模拟远端。直接使用文件锁、临时文件、fsync 和原子替换，故意在远端接受后、本地确认前退出并恢复。",
+      "en": "A Python-standard-library local client, HTTP receiver, durable spool, worker and mock remote. Uses file locks, temporary files, fsync and atomic replace; injects a crash after remote acceptance but before local ack, then recovers."
+    },
+    "files": [
+      "spool.py"
+    ],
+    "run": "python3 spool.py --root spool serve --port 8765\n# In another terminal, same directory:\npython3 spool.py submit http://127.0.0.1:8765 job-001 'demo'\npython3 spool.py --root spool work --lose-reply\npython3 spool.py --root spool recover\npython3 spool.py status http://127.0.0.1:8765 job-001",
+    "invariants": [
+      {
+        "zh": "唯一 ID 绑定内容摘要；同 ID 不同内容拒绝。",
+        "en": "Stable ID binds content digest; reject same ID with different content."
+      },
+      {
+        "zh": "持久发布后才确认，锁保护领取与状态转换。",
+        "en": "Acknowledge only after durable publication; lock claims/transitions."
+      },
+      {
+        "zh": "远端按 ID 去重并支持权威查询，恢复时先查而非盲重试。",
+        "en": "Mock remote deduplicates by ID and has authoritative lookup; recover via query, not blind retry."
+      }
+    ],
+    "limits": {
+      "zh": "不是 IPP 实现，不访问真实打印机；仅限可信目录和本地 loopback，生产环境需认证、TLS、并发及真实远端协调协议。",
+      "en": "Not IPP and does not contact printers. Trusted directory and loopback only; production needs auth, TLS, concurrency and real reconciliation protocol."
+    },
+    "units": [
+      "13-shutdown",
+      "20-recovery",
+      "21-spool",
+      "21-worker",
+      "21-uncertain",
+      "21-integration"
+    ]
+  }
+]

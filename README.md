@@ -1,43 +1,23 @@
-# UNIX Systems Lab / UNIX 系统编程实验室
+# UNIX Systems Programming — 交互式 UNIX 系统编程教材
 
-[GitHub Pages（启用后）](https://noname4me.github.io/unix-env-advanced-program/) · [APUE 官方网站](https://apuebook.com/) · [Archify](https://github.com/tt-a1i/archify)
+**[在线学习 / Read online](https://noname4me.github.io/unix-env-advanced-program/)**
 
-面向开发者的原创双语 UNIX/POSIX 学习课程，主题对应 W. Richard Stevens、Stephen A. Rago 的 *Advanced Programming in the UNIX Environment* 英文第 3 版（2013）。不是原书翻译或替代，没有转载原书正文、代码或习题。
+以 APUE 第三版的公开目录为学习范围参照，独立撰写的双语系统编程教材。不是原书的电子版、翻译或逐页复刻。内容以 POSIX 接口语义和独立实验为基础。
 
-An independent bilingual UNIX/POSIX systems programming companion aligned with APUE third edition. Not a translation or replacement.
+## 学习结构
 
-## Features / 功能
+- 21 章、147 个独立双语知识单元，每单元包含机制、边界、推理题与参考来源。
+- 21 组机制图、42 份 Archify 原生双语 Explainer，使用架构、时序、工作流、状态机、树与数据流六类表达。
+- 18 个可操作的机制实验；21 个章节实验与独立 C 示例。
+- 4 个原创可运行项目：作业控制 Shell（语法子集）、有界 TCP 服务、可恢复追加日志 KV、持久任务服务（模拟远端，非真实 IPP）。
+- 全局搜索、章节目录、覆盖矩阵、本地进度、双语和明暗主题。
 
-21 learning topics; 101 API contract groups; 21 diagnostic drills; 42 self-check questions; 21 terminal labs and challenges; 12 standalone C examples; four capstones; 13 click-through mechanism maps; nine deterministic browser models; Chinese/English, light/dark, search, progress and review. Standard and modern reference links open separately. Study records are local to the browser.
+## Development
 
-## Local / 本地访问
+Serve the site with `python3 -m http.server 8080 --directory docs`.
+The static UI and content work before native visual generation; diagrams have text fallbacks.
+Run `node scripts/check.mjs`, `sh scripts/check-examples.sh`, and `python3 scripts/check-projects.py` to check course data and executable examples.
+CI checks out the pinned [Archify](https://github.com/tt-a1i/archify) source into `.archify` and builds native HTML via its CLI.
+Browser acceptance and screenshot artifacts are available in Actions. The site is deployed to GitHub Pages after successful acceptance.
 
-From the repository root:
-
-    python3 -m http.server 8000 --directory docs
-
-Open http://localhost:8000/ . Do not use file://.
-
-Validate:
-
-    node --check docs/app.js
-    node scripts/check.mjs
-    sh scripts/check-examples.sh
-
-Native Archify build (requires Node and supported Chrome/Chromium):
-
-    git clone https://github.com/tt-a1i/archify.git /tmp/archify
-    git -C /tmp/archify checkout b42e7d7fd769f47159b5894609b25201b4ce6064
-    ARCHIFY_CLI=/tmp/archify/archify/bin/archify.mjs node scripts/build-archify.mjs
-
-The builder creates bilingual Architecture IR and invokes the upstream Archify 3.3.2 finalize command with showcase quality. Only passing maps are linked; failure logs are in build/archify. The static course works independently.
-
-## GitHub Pages
-
-Recommended: Settings → Pages → Build and deployment → Source → GitHub Actions. Inspect Actions for the actual build and deployment status. Alternatively choose Deploy from a branch → master → /docs (without CI-rendered native Archify maps).
-
-## Scope / 范围
-
-All 21 chapter-level themes are represented. The course includes an independent API index, error-handling guide and original exercises, not a replacement for every original subsection, prototype or complete case study. Some labs use Python to observe OS primitives, others use C. Use a fresh temporary directory and do not run as root. Linux is the primary environment; macOS differences are noted where applicable. The official APUE examples and errata are linked, along with POSIX.1-2024, Linux man-pages, io_uring, pidfd, eBPF, systemd, SQLite and RFCs.
-
-Archify is a third-party Apache-2.0 project; this course is not affiliated with the book authors or Archify. Generated third-party assets retain upstream notices.
+The coverage matrix is a learning-topic map, not a guarantee of line-by-line or exhaustive book coverage. Labs target POSIX/Linux; platform-specific observations are identified where applicable. Models simplify OS behavior. Projects are teaching implementations, not production services. No user data is sent to a server; learning state is stored locally.

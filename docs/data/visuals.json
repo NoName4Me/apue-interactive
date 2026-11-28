@@ -1,0 +1,2348 @@
+[
+  {
+    "chapter": "01",
+    "unit": "layers",
+    "type": "sequence",
+    "title": {
+      "zh": "一次输出跨越哪些边界？",
+      "en": "Which boundaries does output cross?"
+    },
+    "conclusion": {
+      "zh": "库函数和系统调用处于不同层：缓冲可能推迟实际内核 I/O。",
+      "en": "Library functions and syscalls are different layers: buffering can delay kernel I/O."
+    },
+    "nodes": [
+      {
+        "id": "app",
+        "kind": "frontend",
+        "label": {
+          "zh": "应用",
+          "en": "Application"
+        },
+        "extra": []
+      },
+      {
+        "id": "lib",
+        "kind": "backend",
+        "label": {
+          "zh": "C 库",
+          "en": "C library"
+        },
+        "extra": []
+      },
+      {
+        "id": "os",
+        "kind": "backend",
+        "label": {
+          "zh": "内核",
+          "en": "Kernel"
+        },
+        "extra": []
+      }
+    ],
+    "edges": [
+      {
+        "from": "app",
+        "to": "lib",
+        "label": {
+          "zh": "printf",
+          "en": "printf"
+        },
+        "variant": "default"
+      },
+      {
+        "from": "lib",
+        "to": "app",
+        "label": {
+          "zh": "返回字符数",
+          "en": "return count"
+        },
+        "variant": "return"
+      },
+      {
+        "from": "app",
+        "to": "lib",
+        "label": {
+          "zh": "fflush",
+          "en": "fflush"
+        },
+        "variant": "default"
+      },
+      {
+        "from": "lib",
+        "to": "os",
+        "label": {
+          "zh": "write",
+          "en": "write"
+        },
+        "variant": "emphasis"
+      },
+      {
+        "from": "os",
+        "to": "lib",
+        "label": {
+          "zh": "实际字节数",
+          "en": "bytes written"
+        },
+        "variant": "return"
+      },
+      {
+        "from": "lib",
+        "to": "app",
+        "label": {
+          "zh": "刷新结果",
+          "en": "flush result"
+        },
+        "variant": "return"
+      }
+    ],
+    "steps": [
+      {
+        "zh": "前两个消息代表未触发自动刷新的示例。stdout 的实际缓冲策略决定何时 write。",
+        "en": "The first pair illustrates an output that does not auto-flush. Buffer policy determines when write happens."
+      },
+      {
+        "zh": "write 成功仍不等于物理存储持久化；fsync 属于另一层契约。",
+        "en": "Successful write still does not prove storage durability; fsync is a separate contract."
+      }
+    ],
+    "ref": "https://man7.org/linux/man-pages/man3/fflush.3.html"
+  },
+  {
+    "chapter": "02",
+    "unit": "portable",
+    "type": "tree",
+    "title": {
+      "zh": "接口标准与平台后端",
+      "en": "Standards and platform backends"
+    },
+    "conclusion": {
+      "zh": "将可移植接口作为共同契约，专有能力留在后端实现。",
+      "en": "Keep a portable contract and isolate platform-specific capabilities."
+    },
+    "nodes": [
+      {
+        "id": "root",
+        "kind": "root",
+        "label": {
+          "zh": "系统接口",
+          "en": "System interfaces"
+        },
+        "extra": []
+      },
+      {
+        "id": "c",
+        "kind": "root",
+        "label": {
+          "zh": "ISO C",
+          "en": "ISO C"
+        },
+        "extra": [
+          "root"
+        ]
+      },
+      {
+        "id": "posix",
+        "kind": "root",
+        "label": {
+          "zh": "POSIX",
+          "en": "POSIX"
+        },
+        "extra": [
+          "root"
+        ]
+      },
+      {
+        "id": "ext",
+        "kind": "root",
+        "label": {
+          "zh": "专有扩展",
+          "en": "Extensions"
+        },
+        "extra": [
+          "root"
+        ]
+      },
+      {
+        "id": "poll",
+        "kind": "root",
+        "label": {
+          "zh": "poll",
+          "en": "poll"
+        },
+        "extra": [
+          "posix"
+        ]
+      },
+      {
+        "id": "epoll",
+        "kind": "root",
+        "label": {
+          "zh": "epoll · Linux",
+          "en": "epoll · Linux"
+        },
+        "extra": [
+          "ext"
+        ]
+      },
+      {
+        "id": "kqueue",
+        "kind": "root",
+        "label": {
+          "zh": "kqueue · BSD",
+          "en": "kqueue · BSD"
+        },
+        "extra": [
+          "ext"
+        ]
+      }
+    ],
+    "edges": [],
+    "steps": [
+      {
+        "zh": "此树表示接口分类，不是标准之间的包含关系。",
+        "en": "This tree classifies interfaces; it is not a standards-containment diagram."
+      },
+      {
+        "zh": "公共接口明确定义 readiness；高级后端提供经探测的额外能力。",
+        "en": "The common API defines readiness; advanced backends expose probed additional capabilities."
+      }
+    ],
+    "ref": "https://pubs.opengroup.org/onlinepubs/9799919799/"
+  },
+  {
+    "chapter": "03",
+    "unit": "offset",
+    "type": "architecture",
+    "title": {
+      "zh": "描述符、打开文件描述与 inode",
+      "en": "Descriptors, open-file descriptions and inode"
+    },
+    "conclusion": {
+      "zh": "dup 与 fork 增加引用；独立 open 建立新的打开文件描述。",
+      "en": "dup/fork add references; independent open creates a new open-file description."
+    },
+    "nodes": [
+      {
+        "id": "fd3",
+        "kind": "frontend",
+        "label": {
+          "zh": "fd 3",
+          "en": "fd 3"
+        },
+        "extra": []
+      },
+      {
+        "id": "fd4",
+        "kind": "frontend",
+        "label": {
+          "zh": "fd 4 · dup",
+          "en": "fd 4 · dup"
+        },
+        "extra": []
+      },
+      {
+        "id": "fd5",
+        "kind": "frontend",
+        "label": {
+          "zh": "fd 5 · open",
+          "en": "fd 5 · open"
+        },
+        "extra": []
+      },
+      {
+        "id": "ofd1",
+        "kind": "backend",
+        "label": {
+          "zh": "OFD A",
+          "en": "OFD A"
+        },
+        "extra": []
+      },
+      {
+        "id": "ofd2",
+        "kind": "backend",
+        "label": {
+          "zh": "OFD B",
+          "en": "OFD B"
+        },
+        "extra": []
+      },
+      {
+        "id": "inode",
+        "kind": "database",
+        "label": {
+          "zh": "同一文件",
+          "en": "Same file"
+        },
+        "extra": []
+      }
+    ],
+    "edges": [
+      {
+        "from": "fd3",
+        "to": "ofd1",
+        "label": {
+          "zh": "引用",
+          "en": "ref"
+        },
+        "variant": "default"
+      },
+      {
+        "from": "fd4",
+        "to": "ofd1",
+        "label": {
+          "zh": "共享",
+          "en": "shared"
+        },
+        "variant": "default"
+      },
+      {
+        "from": "fd5",
+        "to": "ofd2",
+        "label": {
+          "zh": "独立",
+          "en": "independent"
+        },
+        "variant": "default"
+      },
+      {
+        "from": "ofd1",
+        "to": "inode",
+        "label": {
+          "zh": "文件引用",
+          "en": "file ref"
+        },
+        "variant": "default"
+      },
+      {
+        "from": "ofd2",
+        "to": "inode",
+        "label": {
+          "zh": "文件引用",
+          "en": "file ref"
+        },
+        "variant": "default"
+      }
+    ],
+    "steps": [
+      {
+        "zh": "OFD A 保存共享偏移和状态标志；OFD B 独立。",
+        "en": "OFD A holds shared offset/status flags; OFD B is independent."
+      },
+      {
+        "zh": "FD_CLOEXEC 属于单个描述符条目，不属于 OFD。",
+        "en": "FD_CLOEXEC belongs to the descriptor entry, not the OFD."
+      },
+      {
+        "zh": "底层对象可在名字删除后继续存活，直到引用释放。",
+        "en": "The underlying object can outlive name removal until references are released."
+      }
+    ],
+    "ref": "https://man7.org/linux/man-pages/man2/open.2.html"
+  },
+  {
+    "chapter": "04",
+    "unit": "links",
+    "type": "architecture",
+    "title": {
+      "zh": "文件名与打开引用",
+      "en": "Names and open references"
+    },
+    "conclusion": {
+      "zh": "删除名字并不立即删除打开的文件对象。",
+      "en": "Removing a name does not immediately destroy an open file."
+    },
+    "nodes": [
+      {
+        "id": "a",
+        "kind": "frontend",
+        "label": {
+          "zh": "目录项 A",
+          "en": "Name A"
+        },
+        "extra": []
+      },
+      {
+        "id": "b",
+        "kind": "frontend",
+        "label": {
+          "zh": "目录项 B",
+          "en": "Name B"
+        },
+        "extra": []
+      },
+      {
+        "id": "f",
+        "kind": "frontend",
+        "label": {
+          "zh": "打开 fd",
+          "en": "Open fd"
+        },
+        "extra": []
+      },
+      {
+        "id": "ofd",
+        "kind": "backend",
+        "label": {
+          "zh": "OFD",
+          "en": "OFD"
+        },
+        "extra": []
+      },
+      {
+        "id": "inode",
+        "kind": "database",
+        "label": {
+          "zh": "inode",
+          "en": "inode"
+        },
+        "extra": []
+      }
+    ],
+    "edges": [
+      {
+        "from": "a",
+        "to": "inode",
+        "label": {
+          "zh": "硬链接",
+          "en": "hard link"
+        },
+        "variant": "default"
+      },
+      {
+        "from": "b",
+        "to": "inode",
+        "label": {
+          "zh": "硬链接",
+          "en": "hard link"
+        },
+        "variant": "default"
+      },
+      {
+        "from": "f",
+        "to": "ofd",
+        "label": {
+          "zh": "引用",
+          "en": "ref"
+        },
+        "variant": "default"
+      },
+      {
+        "from": "ofd",
+        "to": "inode",
+        "label": {
+          "zh": "引用",
+          "en": "ref"
+        },
+        "variant": "default"
+      }
+    ],
+    "steps": [
+      {
+        "zh": "unlink(A) 仅移除 A 的名字；B 仍可访问同一个 inode。",
+        "en": "unlink(A) removes only A; B still names the same inode."
+      },
+      {
+        "zh": "即便 B 也删除，打开引用尚在，文件仍能读写。",
+        "en": "Even after B disappears, an open reference keeps the file accessible."
+      },
+      {
+        "zh": "此图是抽象资源关系，不规定具体文件系统磁盘布局。",
+        "en": "This is an abstract resource model, not a fixed disk layout."
+      }
+    ],
+    "ref": "https://man7.org/linux/man-pages/man2/unlink.2.html"
+  },
+  {
+    "chapter": "05",
+    "unit": "buffer",
+    "type": "dataflow",
+    "title": {
+      "zh": "从 printf 到持久存储",
+      "en": "From printf to durable storage"
+    },
+    "conclusion": {
+      "zh": "流刷新、内核接收和持久化是不同保证。",
+      "en": "Stream flush, kernel acceptance and durability are different guarantees."
+    },
+    "nodes": [
+      {
+        "id": "app",
+        "kind": "frontend",
+        "label": {
+          "zh": "应用",
+          "en": "Application"
+        },
+        "extra": []
+      },
+      {
+        "id": "lib",
+        "kind": "backend",
+        "label": {
+          "zh": "stdio 缓冲",
+          "en": "stdio buffer"
+        },
+        "extra": []
+      },
+      {
+        "id": "cache",
+        "kind": "database",
+        "label": {
+          "zh": "页缓存",
+          "en": "Page cache"
+        },
+        "extra": []
+      },
+      {
+        "id": "disk",
+        "kind": "database",
+        "label": {
+          "zh": "存储",
+          "en": "Storage"
+        },
+        "extra": []
+      }
+    ],
+    "edges": [
+      {
+        "from": "app",
+        "to": "lib",
+        "label": {
+          "zh": "printf",
+          "en": "printf"
+        },
+        "variant": "default"
+      },
+      {
+        "from": "lib",
+        "to": "cache",
+        "label": {
+          "zh": "write",
+          "en": "write"
+        },
+        "variant": "default"
+      },
+      {
+        "from": "cache",
+        "to": "disk",
+        "label": {
+          "zh": "同步",
+          "en": "sync"
+        },
+        "variant": "default"
+      }
+    ],
+    "steps": [
+      {
+        "zh": "fflush 将缓冲数据交给底层 I/O，但不承诺物理持久性。",
+        "en": "fflush passes buffered data to underlying I/O, not necessarily durable media."
+      },
+      {
+        "zh": "fsync 按平台契约同步文件；目录项发布还可能要同步目录。",
+        "en": "fsync synchronizes file state per contract; publishing names may require a directory sync."
+      }
+    ],
+    "ref": "https://man7.org/linux/man-pages/man2/fsync.2.html"
+  },
+  {
+    "chapter": "06",
+    "unit": "reentrant",
+    "type": "sequence",
+    "title": {
+      "zh": "账号查找与动态缓冲",
+      "en": "Account lookup and dynamic buffers"
+    },
+    "conclusion": {
+      "zh": "查询结果、错误码和缓冲容量是三个独立状态。",
+      "en": "Lookup outcome, error code and buffer capacity are separate states."
+    },
+    "nodes": [
+      {
+        "id": "app",
+        "kind": "frontend",
+        "label": {
+          "zh": "调用方",
+          "en": "Caller"
+        },
+        "extra": []
+      },
+      {
+        "id": "lib",
+        "kind": "backend",
+        "label": {
+          "zh": "账号接口",
+          "en": "Account API"
+        },
+        "extra": []
+      },
+      {
+        "id": "db",
+        "kind": "database",
+        "label": {
+          "zh": "解析后端",
+          "en": "Lookup backend"
+        },
+        "extra": []
+      }
+    ],
+    "edges": [
+      {
+        "from": "app",
+        "to": "lib",
+        "label": {
+          "zh": "getpwuid_r",
+          "en": "getpwuid_r"
+        },
+        "variant": "default"
+      },
+      {
+        "from": "lib",
+        "to": "db",
+        "label": {
+          "zh": "查询 UID",
+          "en": "lookup UID"
+        },
+        "variant": "default"
+      },
+      {
+        "from": "db",
+        "to": "lib",
+        "label": {
+          "zh": "记录数据",
+          "en": "record"
+        },
+        "variant": "return"
+      },
+      {
+        "from": "lib",
+        "to": "app",
+        "label": {
+          "zh": "ERANGE",
+          "en": "ERANGE"
+        },
+        "variant": "return"
+      },
+      {
+        "from": "app",
+        "to": "lib",
+        "label": {
+          "zh": "扩大缓冲重试",
+          "en": "retry larger"
+        },
+        "variant": "default"
+      },
+      {
+        "from": "lib",
+        "to": "app",
+        "label": {
+          "zh": "0 + result",
+          "en": "0 + result"
+        },
+        "variant": "return"
+      }
+    ],
+    "steps": [
+      {
+        "zh": "这是缓冲不足后重试成功的一条示例路径。",
+        "en": "This is one illustrative path where a larger buffer succeeds."
+      },
+      {
+        "zh": "返回 0 但 result 为空表示未找到，而非 ERANGE 或 errno。",
+        "en": "Zero with null result means no record, distinct from ERANGE or errno."
+      }
+    ],
+    "ref": "https://man7.org/linux/man-pages/man3/getpwnam.3.html"
+  },
+  {
+    "chapter": "07",
+    "unit": "startup",
+    "type": "sequence",
+    "title": {
+      "zh": "exec 装载与程序入口",
+      "en": "exec loading and program entry"
+    },
+    "conclusion": {
+      "zh": "程序在 main 之前已经完成映像装载和运行时初始化。",
+      "en": "Image loading and runtime initialization precede main."
+    },
+    "nodes": [
+      {
+        "id": "old",
+        "kind": "frontend",
+        "label": {
+          "zh": "旧程序",
+          "en": "Old program"
+        },
+        "extra": []
+      },
+      {
+        "id": "os",
+        "kind": "backend",
+        "label": {
+          "zh": "内核",
+          "en": "Kernel"
+        },
+        "extra": []
+      },
+      {
+        "id": "loader",
+        "kind": "backend",
+        "label": {
+          "zh": "装载器",
+          "en": "Loader"
+        },
+        "extra": []
+      },
+      {
+        "id": "main",
+        "kind": "frontend",
+        "label": {
+          "zh": "新程序",
+          "en": "New program"
+        },
+        "extra": []
+      }
+    ],
+    "edges": [
+      {
+        "from": "old",
+        "to": "os",
+        "label": {
+          "zh": "execve",
+          "en": "execve"
+        },
+        "variant": "default"
+      },
+      {
+        "from": "os",
+        "to": "loader",
+        "label": {
+          "zh": "映射映像",
+          "en": "map image"
+        },
+        "variant": "default"
+      },
+      {
+        "from": "loader",
+        "to": "main",
+        "label": {
+          "zh": "初始化并进入 main",
+          "en": "init and enter main"
+        },
+        "variant": "emphasis"
+      }
+    ],
+    "steps": [
+      {
+        "zh": "成功 exec 不返回旧程序；进程 PID 保持。",
+        "en": "Successful exec never returns to the old program; PID stays."
+      },
+      {
+        "zh": "动态链接器负责依赖和重定位；静态链接程序路径不同。",
+        "en": "Dynamic linker handles dependencies/relocations; static programs differ."
+      }
+    ],
+    "ref": "https://man7.org/linux/man-pages/man2/execve.2.html"
+  },
+  {
+    "chapter": "08",
+    "unit": "wait",
+    "type": "lifecycle",
+    "title": {
+      "zh": "进程退出与回收",
+      "en": "Process exit and reaping"
+    },
+    "conclusion": {
+      "zh": "退出后保存状态，直到父进程回收；不是退出就完全消失。",
+      "en": "Exit status survives termination until reaped; exit does not mean all records disappear."
+    },
+    "nodes": [
+      {
+        "id": "new",
+        "kind": "start",
+        "label": {
+          "zh": "创建",
+          "en": "Created"
+        },
+        "extra": []
+      },
+      {
+        "id": "run",
+        "kind": "active",
+        "label": {
+          "zh": "运行",
+          "en": "Running"
+        },
+        "extra": []
+      },
+      {
+        "id": "wait",
+        "kind": "waiting",
+        "label": {
+          "zh": "阻塞",
+          "en": "Blocked"
+        },
+        "extra": []
+      },
+      {
+        "id": "zombie",
+        "kind": "waiting",
+        "label": {
+          "zh": "已退出",
+          "en": "Zombie"
+        },
+        "extra": []
+      },
+      {
+        "id": "reaped",
+        "kind": "success",
+        "label": {
+          "zh": "已回收",
+          "en": "Reaped"
+        },
+        "extra": []
+      }
+    ],
+    "edges": [
+      {
+        "from": "new",
+        "to": "run",
+        "label": {
+          "zh": "调度",
+          "en": "schedule"
+        },
+        "variant": "default"
+      },
+      {
+        "from": "run",
+        "to": "wait",
+        "label": {
+          "zh": "等待事件",
+          "en": "wait"
+        },
+        "variant": "default"
+      },
+      {
+        "from": "wait",
+        "to": "run",
+        "label": {
+          "zh": "就绪",
+          "en": "ready"
+        },
+        "variant": "default"
+      },
+      {
+        "from": "run",
+        "to": "zombie",
+        "label": {
+          "zh": "退出",
+          "en": "exit"
+        },
+        "variant": "default"
+      },
+      {
+        "from": "zombie",
+        "to": "reaped",
+        "label": {
+          "zh": "waitpid",
+          "en": "waitpid"
+        },
+        "variant": "default"
+      }
+    ],
+    "steps": [
+      {
+        "zh": "运行和阻塞是简化状态，不等同于所有 Linux STAT 值。",
+        "en": "Running/blocked are simplified states, not all Linux STAT values."
+      },
+      {
+        "zh": "父可 waitpid 获取终止状态；僵尸已不执行用户代码。",
+        "en": "Parent retrieves status via waitpid; zombie executes no userspace code."
+      }
+    ],
+    "ref": "https://man7.org/linux/man-pages/man2/wait.2.html"
+  },
+  {
+    "chapter": "09",
+    "unit": "groups",
+    "type": "tree",
+    "title": {
+      "zh": "会话与作业进程组",
+      "en": "Session and job groups"
+    },
+    "conclusion": {
+      "zh": "进程组是作业控制的单位，会话组织多个组。",
+      "en": "Process groups are job-control units; sessions organize groups."
+    },
+    "nodes": [
+      {
+        "id": "session",
+        "kind": "root",
+        "label": {
+          "zh": "会话 SID 100",
+          "en": "Session SID 100"
+        },
+        "extra": []
+      },
+      {
+        "id": "shell",
+        "kind": "root",
+        "label": {
+          "zh": "Shell 组",
+          "en": "Shell group"
+        },
+        "extra": [
+          "session"
+        ]
+      },
+      {
+        "id": "job",
+        "kind": "root",
+        "label": {
+          "zh": "前台组",
+          "en": "Foreground group"
+        },
+        "extra": [
+          "session"
+        ]
+      },
+      {
+        "id": "bg",
+        "kind": "root",
+        "label": {
+          "zh": "后台组",
+          "en": "Background group"
+        },
+        "extra": [
+          "session"
+        ]
+      },
+      {
+        "id": "p1",
+        "kind": "root",
+        "label": {
+          "zh": "命令 A",
+          "en": "Command A"
+        },
+        "extra": [
+          "job"
+        ]
+      },
+      {
+        "id": "p2",
+        "kind": "root",
+        "label": {
+          "zh": "命令 B",
+          "en": "Command B"
+        },
+        "extra": [
+          "job"
+        ]
+      },
+      {
+        "id": "p3",
+        "kind": "root",
+        "label": {
+          "zh": "任务 C",
+          "en": "Job C"
+        },
+        "extra": [
+          "bg"
+        ]
+      }
+    ],
+    "edges": [],
+    "steps": [
+      {
+        "zh": "树是成员关系，不是父子进程树。",
+        "en": "This is membership, not a process-parent tree."
+      },
+      {
+        "zh": "控制终端额外维护当前前台 PGID；Ctrl-C 通常向此组发 SIGINT。",
+        "en": "The controlling terminal also tracks foreground PGID; Ctrl-C normally sends SIGINT to that group."
+      }
+    ],
+    "ref": "https://man7.org/linux/man-pages/man2/setpgid.2.html"
+  },
+  {
+    "chapter": "10",
+    "unit": "masks",
+    "type": "sequence",
+    "title": {
+      "zh": "屏蔽与 sigsuspend 的无丢失等待",
+      "en": "Race-free waiting with masks and sigsuspend"
+    },
+    "conclusion": {
+      "zh": "先屏蔽、再检查，原子解除屏蔽并等待，避免丢失唤醒。",
+      "en": "Block, check, then atomically unblock and wait to avoid a lost wakeup."
+    },
+    "nodes": [
+      {
+        "id": "main",
+        "kind": "frontend",
+        "label": {
+          "zh": "主程序",
+          "en": "Main"
+        },
+        "extra": []
+      },
+      {
+        "id": "os",
+        "kind": "backend",
+        "label": {
+          "zh": "内核",
+          "en": "Kernel"
+        },
+        "extra": []
+      },
+      {
+        "id": "peer",
+        "kind": "external",
+        "label": {
+          "zh": "信号来源",
+          "en": "Sender"
+        },
+        "extra": []
+      }
+    ],
+    "edges": [
+      {
+        "from": "main",
+        "to": "os",
+        "label": {
+          "zh": "屏蔽 SIGUSR1",
+          "en": "block SIGUSR1"
+        },
+        "variant": "default"
+      },
+      {
+        "from": "peer",
+        "to": "os",
+        "label": {
+          "zh": "发送 SIGUSR1",
+          "en": "send SIGUSR1"
+        },
+        "variant": "default"
+      },
+      {
+        "from": "main",
+        "to": "os",
+        "label": {
+          "zh": "sigsuspend",
+          "en": "sigsuspend"
+        },
+        "variant": "emphasis"
+      },
+      {
+        "from": "os",
+        "to": "main",
+        "label": {
+          "zh": "交付挂起信号",
+          "en": "deliver pending"
+        },
+        "variant": "return"
+      },
+      {
+        "from": "os",
+        "to": "main",
+        "label": {
+          "zh": "EINTR + 恢复掩码",
+          "en": "EINTR + mask restored"
+        },
+        "variant": "return"
+      }
+    ],
+    "steps": [
+      {
+        "zh": "信号在屏蔽期间挂起，而不是丢失。",
+        "en": "The signal remains pending while blocked."
+      },
+      {
+        "zh": "handler 更新标志；sigsuspend 返回后主循环再次检查谓词。",
+        "en": "Handler updates flag; main rechecks predicate after sigsuspend."
+      }
+    ],
+    "ref": "https://man7.org/linux/man-pages/man2/sigsuspend.2.html"
+  },
+  {
+    "chapter": "11",
+    "unit": "cond",
+    "type": "sequence",
+    "title": {
+      "zh": "条件变量：等待、通知和重新检查",
+      "en": "Condition variable: wait, notify and recheck"
+    },
+    "conclusion": {
+      "zh": "被唤醒不代表谓词成立；重新获得锁后仍需检查。",
+      "en": "A wakeup does not imply a true predicate; recheck after acquiring the mutex."
+    },
+    "nodes": [
+      {
+        "id": "consumer",
+        "kind": "frontend",
+        "label": {
+          "zh": "消费者",
+          "en": "Consumer"
+        },
+        "extra": []
+      },
+      {
+        "id": "lock",
+        "kind": "backend",
+        "label": {
+          "zh": "锁与条件",
+          "en": "Mutex + condition"
+        },
+        "extra": []
+      },
+      {
+        "id": "producer",
+        "kind": "frontend",
+        "label": {
+          "zh": "生产者",
+          "en": "Producer"
+        },
+        "extra": []
+      }
+    ],
+    "edges": [
+      {
+        "from": "consumer",
+        "to": "lock",
+        "label": {
+          "zh": "lock / wait",
+          "en": "lock / wait"
+        },
+        "variant": "default"
+      },
+      {
+        "from": "lock",
+        "to": "consumer",
+        "label": {
+          "zh": "释放锁并睡眠",
+          "en": "unlock + sleep"
+        },
+        "variant": "return"
+      },
+      {
+        "from": "producer",
+        "to": "lock",
+        "label": {
+          "zh": "入队 + signal",
+          "en": "enqueue + signal"
+        },
+        "variant": "default"
+      },
+      {
+        "from": "producer",
+        "to": "lock",
+        "label": {
+          "zh": "unlock",
+          "en": "unlock"
+        },
+        "variant": "default"
+      },
+      {
+        "from": "lock",
+        "to": "consumer",
+        "label": {
+          "zh": "唤醒并重获锁",
+          "en": "wake + reacquire"
+        },
+        "variant": "emphasis"
+      },
+      {
+        "from": "consumer",
+        "to": "lock",
+        "label": {
+          "zh": "重新检查",
+          "en": "recheck"
+        },
+        "variant": "default"
+      }
+    ],
+    "steps": [
+      {
+        "zh": "生产者改变谓词必须受同一 mutex 保护。",
+        "en": "Producer changes the predicate under the same mutex."
+      },
+      {
+        "zh": "这是单生产者单消费者成功路径；多个消费者或虚假唤醒仍需 while。",
+        "en": "One producer/consumer success path; multiple consumers and spurious wakes still need while."
+      }
+    ],
+    "ref": "https://man7.org/linux/man-pages/man3/pthread_cond_wait.3p.html"
+  },
+  {
+    "chapter": "12",
+    "unit": "sigfork",
+    "type": "architecture",
+    "title": {
+      "zh": "多线程 fork 后仅剩调用线程",
+      "en": "Only the calling thread survives fork"
+    },
+    "conclusion": {
+      "zh": "子进程可能继承已锁定状态，但原持锁线程消失。",
+      "en": "The child may inherit a locked state while the owning thread disappears."
+    },
+    "nodes": [
+      {
+        "id": "a",
+        "kind": "frontend",
+        "label": {
+          "zh": "调用线程 A",
+          "en": "Calling thread A"
+        },
+        "extra": []
+      },
+      {
+        "id": "b",
+        "kind": "frontend",
+        "label": {
+          "zh": "线程 B",
+          "en": "Thread B"
+        },
+        "extra": []
+      },
+      {
+        "id": "lock",
+        "kind": "security",
+        "label": {
+          "zh": "父进程锁",
+          "en": "Parent mutex"
+        },
+        "extra": []
+      },
+      {
+        "id": "child",
+        "kind": "backend",
+        "label": {
+          "zh": "子进程 A",
+          "en": "Child A"
+        },
+        "extra": []
+      },
+      {
+        "id": "copy",
+        "kind": "security",
+        "label": {
+          "zh": "复制的锁状态",
+          "en": "Copied mutex"
+        },
+        "extra": []
+      }
+    ],
+    "edges": [
+      {
+        "from": "a",
+        "to": "child",
+        "label": {
+          "zh": "fork",
+          "en": "fork"
+        },
+        "variant": "default"
+      },
+      {
+        "from": "b",
+        "to": "lock",
+        "label": {
+          "zh": "持有",
+          "en": "holds"
+        },
+        "variant": "default"
+      },
+      {
+        "from": "lock",
+        "to": "copy",
+        "label": {
+          "zh": "继承状态",
+          "en": "copied state"
+        },
+        "variant": "default"
+      },
+      {
+        "from": "child",
+        "to": "copy",
+        "label": {
+          "zh": "不可假设可用",
+          "en": "not safe"
+        },
+        "variant": "default"
+      }
+    ],
+    "steps": [
+      {
+        "zh": "子进程没有线程 B，不能依赖它释放锁。",
+        "en": "Thread B does not exist in the child and cannot unlock it."
+      },
+      {
+        "zh": "exec 前遵守 async-signal-safe 约束，或选择 posix_spawn。",
+        "en": "Use only permitted async-signal-safe calls before exec or choose posix_spawn."
+      }
+    ],
+    "ref": "https://man7.org/linux/man-pages/man2/fork.2.html"
+  },
+  {
+    "chapter": "13",
+    "unit": "shutdown",
+    "type": "lifecycle",
+    "title": {
+      "zh": "服务的启动、就绪与退出",
+      "en": "Service startup, readiness and shutdown"
+    },
+    "conclusion": {
+      "zh": "存活与就绪是独立概念；关闭必须先停止接收，再排空。",
+      "en": "Liveness and readiness differ; shutdown stops intake before draining."
+    },
+    "nodes": [
+      {
+        "id": "boot",
+        "kind": "start",
+        "label": {
+          "zh": "启动",
+          "en": "Starting"
+        },
+        "extra": []
+      },
+      {
+        "id": "ready",
+        "kind": "active",
+        "label": {
+          "zh": "就绪",
+          "en": "Ready"
+        },
+        "extra": []
+      },
+      {
+        "id": "drain",
+        "kind": "waiting",
+        "label": {
+          "zh": "排空",
+          "en": "Draining"
+        },
+        "extra": []
+      },
+      {
+        "id": "done",
+        "kind": "success",
+        "label": {
+          "zh": "退出",
+          "en": "Exited"
+        },
+        "extra": []
+      },
+      {
+        "id": "failure",
+        "kind": "failure",
+        "label": {
+          "zh": "失败",
+          "en": "Failed"
+        },
+        "extra": []
+      }
+    ],
+    "edges": [
+      {
+        "from": "boot",
+        "to": "ready",
+        "label": {
+          "zh": "初始化完成",
+          "en": "initialized"
+        },
+        "variant": "default"
+      },
+      {
+        "from": "ready",
+        "to": "drain",
+        "label": {
+          "zh": "SIGTERM",
+          "en": "SIGTERM"
+        },
+        "variant": "default"
+      },
+      {
+        "from": "drain",
+        "to": "done",
+        "label": {
+          "zh": "资源关闭",
+          "en": "closed"
+        },
+        "variant": "default"
+      },
+      {
+        "from": "boot",
+        "to": "failure",
+        "label": {
+          "zh": "初始化失败",
+          "en": "init error"
+        },
+        "variant": "default"
+      },
+      {
+        "from": "drain",
+        "to": "failure",
+        "label": {
+          "zh": "超时失败",
+          "en": "deadline failure"
+        },
+        "variant": "default"
+      }
+    ],
+    "steps": [
+      {
+        "zh": "ready 意味着可以接收业务请求，而非只有进程存在。",
+        "en": "Ready means able to serve, not merely a live PID."
+      },
+      {
+        "zh": "排空超时后保留可恢复工作，明确退出码与未知结果。",
+        "en": "On drain timeout retain recoverable work and define exit/uncertainty."
+      }
+    ],
+    "ref": "https://www.freedesktop.org/software/systemd/man/latest/systemd.service.html"
+  },
+  {
+    "chapter": "14",
+    "unit": "poll",
+    "type": "sequence",
+    "title": {
+      "zh": "就绪通知不消费数据",
+      "en": "Readiness does not consume bytes"
+    },
+    "conclusion": {
+      "zh": "poll 报告可尝试 I/O；read 才实际消费缓冲。",
+      "en": "poll reports possible I/O; read actually consumes bytes."
+    },
+    "nodes": [
+      {
+        "id": "peer",
+        "kind": "external",
+        "label": {
+          "zh": "写端",
+          "en": "Writer"
+        },
+        "extra": []
+      },
+      {
+        "id": "os",
+        "kind": "backend",
+        "label": {
+          "zh": "内核缓冲",
+          "en": "Kernel buffer"
+        },
+        "extra": []
+      },
+      {
+        "id": "app",
+        "kind": "frontend",
+        "label": {
+          "zh": "事件循环",
+          "en": "Event loop"
+        },
+        "extra": []
+      }
+    ],
+    "edges": [
+      {
+        "from": "peer",
+        "to": "os",
+        "label": {
+          "zh": "write ABC",
+          "en": "write ABC"
+        },
+        "variant": "default"
+      },
+      {
+        "from": "app",
+        "to": "os",
+        "label": {
+          "zh": "poll",
+          "en": "poll"
+        },
+        "variant": "default"
+      },
+      {
+        "from": "os",
+        "to": "app",
+        "label": {
+          "zh": "POLLIN",
+          "en": "POLLIN"
+        },
+        "variant": "return"
+      },
+      {
+        "from": "app",
+        "to": "os",
+        "label": {
+          "zh": "read 1",
+          "en": "read 1"
+        },
+        "variant": "default"
+      },
+      {
+        "from": "os",
+        "to": "app",
+        "label": {
+          "zh": "A",
+          "en": "A"
+        },
+        "variant": "return"
+      },
+      {
+        "from": "app",
+        "to": "os",
+        "label": {
+          "zh": "read 2",
+          "en": "read 2"
+        },
+        "variant": "default"
+      },
+      {
+        "from": "os",
+        "to": "app",
+        "label": {
+          "zh": "BC",
+          "en": "BC"
+        },
+        "variant": "return"
+      }
+    ],
+    "steps": [
+      {
+        "zh": "POLLIN 之后可能短读、EOF 或 EAGAIN。",
+        "en": "POLLIN may be followed by short read, EOF or EAGAIN."
+      },
+      {
+        "zh": "边缘触发后仍有数据时要继续推进，不能只依赖下一通知。",
+        "en": "After edge trigger, keep progressing while data remains instead of relying only on another notification."
+      }
+    ],
+    "ref": "https://man7.org/linux/man-pages/man2/poll.2.html"
+  },
+  {
+    "chapter": "15",
+    "unit": "pipes",
+    "type": "dataflow",
+    "title": {
+      "zh": "管道数据流与有限缓冲",
+      "en": "Pipe data flow and bounded buffer"
+    },
+    "conclusion": {
+      "zh": "管道没有消息边界，EOF 依赖所有写端引用。",
+      "en": "Pipes have no message boundaries; EOF depends on all writer references."
+    },
+    "nodes": [
+      {
+        "id": "writer",
+        "kind": "frontend",
+        "label": {
+          "zh": "生产者",
+          "en": "Producer"
+        },
+        "extra": []
+      },
+      {
+        "id": "buffer",
+        "kind": "messagebus",
+        "label": {
+          "zh": "内核管道",
+          "en": "Kernel pipe"
+        },
+        "extra": []
+      },
+      {
+        "id": "reader",
+        "kind": "backend",
+        "label": {
+          "zh": "消费者",
+          "en": "Consumer"
+        },
+        "extra": []
+      }
+    ],
+    "edges": [
+      {
+        "from": "writer",
+        "to": "buffer",
+        "label": {
+          "zh": "字节",
+          "en": "bytes"
+        },
+        "variant": "default"
+      },
+      {
+        "from": "buffer",
+        "to": "reader",
+        "label": {
+          "zh": "字节",
+          "en": "bytes"
+        },
+        "variant": "default"
+      }
+    ],
+    "steps": [
+      {
+        "zh": "缓冲满会阻塞写者或返回 EAGAIN。",
+        "en": "Full buffer blocks writers or returns EAGAIN."
+      },
+      {
+        "zh": "所有写端关闭并且缓冲清空后，读返回 0。",
+        "en": "After all writer references close and buffered bytes drain, read returns zero."
+      }
+    ],
+    "ref": "https://man7.org/linux/man-pages/man7/pipe.7.html"
+  },
+  {
+    "chapter": "16",
+    "unit": "connect",
+    "type": "sequence",
+    "title": {
+      "zh": "TCP 建连、监听与接受",
+      "en": "TCP connection and accept"
+    },
+    "conclusion": {
+      "zh": "accept 返回新的连接描述符，监听描述符继续存在。",
+      "en": "accept returns a connected descriptor; the listener remains."
+    },
+    "nodes": [
+      {
+        "id": "c",
+        "kind": "frontend",
+        "label": {
+          "zh": "客户端",
+          "en": "Client"
+        },
+        "extra": []
+      },
+      {
+        "id": "os",
+        "kind": "backend",
+        "label": {
+          "zh": "TCP 内核",
+          "en": "TCP kernel"
+        },
+        "extra": []
+      },
+      {
+        "id": "s",
+        "kind": "frontend",
+        "label": {
+          "zh": "服务器",
+          "en": "Server"
+        },
+        "extra": []
+      }
+    ],
+    "edges": [
+      {
+        "from": "s",
+        "to": "os",
+        "label": {
+          "zh": "socket / bind / listen",
+          "en": "socket / bind / listen"
+        },
+        "variant": "default"
+      },
+      {
+        "from": "c",
+        "to": "os",
+        "label": {
+          "zh": "connect",
+          "en": "connect"
+        },
+        "variant": "default"
+      },
+      {
+        "from": "os",
+        "to": "c",
+        "label": {
+          "zh": "连接结果",
+          "en": "connected"
+        },
+        "variant": "return"
+      },
+      {
+        "from": "s",
+        "to": "os",
+        "label": {
+          "zh": "accept",
+          "en": "accept"
+        },
+        "variant": "default"
+      },
+      {
+        "from": "os",
+        "to": "s",
+        "label": {
+          "zh": "连接 fd",
+          "en": "connected fd"
+        },
+        "variant": "return"
+      },
+      {
+        "from": "c",
+        "to": "os",
+        "label": {
+          "zh": "send",
+          "en": "send"
+        },
+        "variant": "default"
+      },
+      {
+        "from": "s",
+        "to": "os",
+        "label": {
+          "zh": "recv",
+          "en": "recv"
+        },
+        "variant": "default"
+      },
+      {
+        "from": "os",
+        "to": "s",
+        "label": {
+          "zh": "字节",
+          "en": "bytes"
+        },
+        "variant": "return"
+      }
+    ],
+    "steps": [
+      {
+        "zh": "这是握手成功的简化路径，accept 与 connect 返回的具体相对时序可能不同。",
+        "en": "This is a simplified success path; exact return order of accept/connect can differ."
+      },
+      {
+        "zh": "非阻塞连接就绪后读取 SO_ERROR，TCP 不保留消息边界。",
+        "en": "Check SO_ERROR after nonblocking connect readiness; TCP does not preserve message boundaries."
+      }
+    ],
+    "ref": "https://man7.org/linux/man-pages/man2/accept.2.html"
+  },
+  {
+    "chapter": "17",
+    "unit": "rights",
+    "type": "architecture",
+    "title": {
+      "zh": "SCM_RIGHTS 传递的是内核引用",
+      "en": "SCM_RIGHTS transfers kernel references"
+    },
+    "conclusion": {
+      "zh": "接收方获得自己的描述符编号，但可共享打开文件状态。",
+      "en": "Receiver gets a local descriptor number but may share open-file state."
+    },
+    "nodes": [
+      {
+        "id": "broker",
+        "kind": "frontend",
+        "label": {
+          "zh": "代理 fd 3",
+          "en": "Broker fd 3"
+        },
+        "extra": []
+      },
+      {
+        "id": "socket",
+        "kind": "messagebus",
+        "label": {
+          "zh": "UNIX socket",
+          "en": "UNIX socket"
+        },
+        "extra": []
+      },
+      {
+        "id": "client",
+        "kind": "frontend",
+        "label": {
+          "zh": "客户端 fd 7",
+          "en": "Client fd 7"
+        },
+        "extra": []
+      },
+      {
+        "id": "ofd",
+        "kind": "backend",
+        "label": {
+          "zh": "共享 OFD",
+          "en": "Shared OFD"
+        },
+        "extra": []
+      },
+      {
+        "id": "file",
+        "kind": "database",
+        "label": {
+          "zh": "文件",
+          "en": "File"
+        },
+        "extra": []
+      }
+    ],
+    "edges": [
+      {
+        "from": "broker",
+        "to": "socket",
+        "label": {
+          "zh": "sendmsg",
+          "en": "sendmsg"
+        },
+        "variant": "default"
+      },
+      {
+        "from": "socket",
+        "to": "client",
+        "label": {
+          "zh": "recvmsg",
+          "en": "recvmsg"
+        },
+        "variant": "default"
+      },
+      {
+        "from": "broker",
+        "to": "ofd",
+        "label": {
+          "zh": "引用",
+          "en": "ref"
+        },
+        "variant": "default"
+      },
+      {
+        "from": "client",
+        "to": "ofd",
+        "label": {
+          "zh": "引用",
+          "en": "ref"
+        },
+        "variant": "default"
+      },
+      {
+        "from": "ofd",
+        "to": "file",
+        "label": {
+          "zh": "引用",
+          "en": "ref"
+        },
+        "variant": "default"
+      }
+    ],
+    "steps": [
+      {
+        "zh": "控制消息携带打开文件引用，而不是简单整数。",
+        "en": "Ancillary data carries an open-file reference, not a usable foreign integer."
+      },
+      {
+        "zh": "代理关闭自己的引用后，客户端仍可持有；接收端需验证 fd 并设置 CLOEXEC。",
+        "en": "Client can retain its reference after broker closes; validate fd and set CLOEXEC."
+      }
+    ],
+    "ref": "https://man7.org/linux/man-pages/man7/unix.7.html"
+  },
+  {
+    "chapter": "18",
+    "unit": "vmin",
+    "type": "workflow",
+    "title": {
+      "zh": "非规范模式 read 的四类计时",
+      "en": "Four noncanonical read timing cases"
+    },
+    "conclusion": {
+      "zh": "VMIN 和 VTIME 共同决定读操作等待，而不是一个统一超时。",
+      "en": "VMIN and VTIME jointly determine waits, not one uniform timeout."
+    },
+    "nodes": [
+      {
+        "id": "read",
+        "kind": "frontend",
+        "label": {
+          "zh": "非规范 read",
+          "en": "Noncanonical read"
+        },
+        "extra": []
+      },
+      {
+        "id": "min",
+        "kind": "security",
+        "label": {
+          "zh": "MIN 为 0?",
+          "en": "MIN zero?"
+        },
+        "extra": []
+      },
+      {
+        "id": "time0",
+        "kind": "security",
+        "label": {
+          "zh": "TIME 为 0?",
+          "en": "TIME zero?"
+        },
+        "extra": []
+      },
+      {
+        "id": "time1",
+        "kind": "security",
+        "label": {
+          "zh": "TIME 为 0?",
+          "en": "TIME zero?"
+        },
+        "extra": []
+      },
+      {
+        "id": "instant",
+        "kind": "backend",
+        "label": {
+          "zh": "立即返回",
+          "en": "Immediate"
+        },
+        "extra": []
+      },
+      {
+        "id": "timer",
+        "kind": "backend",
+        "label": {
+          "zh": "调用起计时",
+          "en": "Call timer"
+        },
+        "extra": []
+      },
+      {
+        "id": "wait",
+        "kind": "backend",
+        "label": {
+          "zh": "等待 MIN",
+          "en": "Wait for MIN"
+        },
+        "extra": []
+      },
+      {
+        "id": "interval",
+        "kind": "backend",
+        "label": {
+          "zh": "首字节后计时",
+          "en": "Interbyte timer"
+        },
+        "extra": []
+      }
+    ],
+    "edges": [
+      {
+        "from": "read",
+        "to": "min",
+        "label": {
+          "zh": "",
+          "en": ""
+        },
+        "variant": "default"
+      },
+      {
+        "from": "min",
+        "to": "time0",
+        "label": {
+          "zh": "是",
+          "en": "yes"
+        },
+        "variant": "default"
+      },
+      {
+        "from": "min",
+        "to": "time1",
+        "label": {
+          "zh": "否",
+          "en": "no"
+        },
+        "variant": "default"
+      },
+      {
+        "from": "time0",
+        "to": "instant",
+        "label": {
+          "zh": "是",
+          "en": "yes"
+        },
+        "variant": "default"
+      },
+      {
+        "from": "time0",
+        "to": "timer",
+        "label": {
+          "zh": "否",
+          "en": "no"
+        },
+        "variant": "default"
+      },
+      {
+        "from": "time1",
+        "to": "wait",
+        "label": {
+          "zh": "是",
+          "en": "yes"
+        },
+        "variant": "default"
+      },
+      {
+        "from": "time1",
+        "to": "interval",
+        "label": {
+          "zh": "否",
+          "en": "no"
+        },
+        "variant": "default"
+      }
+    ],
+    "steps": [
+      {
+        "zh": "两者都非零时，通常没有首字节就没有计时启动。",
+        "en": "With both positive, no first byte usually means no timer yet."
+      },
+      {
+        "zh": "此图忽略 O_NONBLOCK 和请求长度等额外影响；详见平台契约。",
+        "en": "This view omits O_NONBLOCK/request-size effects; see platform contract."
+      }
+    ],
+    "ref": "https://man7.org/linux/man-pages/man3/termios.3.html"
+  },
+  {
+    "chapter": "19",
+    "unit": "pair",
+    "type": "dataflow",
+    "title": {
+      "zh": "PTY 输入到应用的路径",
+      "en": "PTY input path to the application"
+    },
+    "conclusion": {
+      "zh": "master 和 slave 之间存在终端驱动语义，而非普通管道。",
+      "en": "Terminal-driver semantics sit between master and slave, unlike plain pipes."
+    },
+    "nodes": [
+      {
+        "id": "terminal",
+        "kind": "frontend",
+        "label": {
+          "zh": "终端代理",
+          "en": "Terminal proxy"
+        },
+        "extra": []
+      },
+      {
+        "id": "master",
+        "kind": "backend",
+        "label": {
+          "zh": "PTY master",
+          "en": "PTY master"
+        },
+        "extra": []
+      },
+      {
+        "id": "discipline",
+        "kind": "backend",
+        "label": {
+          "zh": "行规程",
+          "en": "Line discipline"
+        },
+        "extra": []
+      },
+      {
+        "id": "slave",
+        "kind": "frontend",
+        "label": {
+          "zh": "应用 stdin",
+          "en": "App stdin"
+        },
+        "extra": []
+      }
+    ],
+    "edges": [
+      {
+        "from": "terminal",
+        "to": "master",
+        "label": {
+          "zh": "键盘字节",
+          "en": "keystrokes"
+        },
+        "variant": "default"
+      },
+      {
+        "from": "master",
+        "to": "discipline",
+        "label": {
+          "zh": "输入",
+          "en": "input"
+        },
+        "variant": "default"
+      },
+      {
+        "from": "discipline",
+        "to": "slave",
+        "label": {
+          "zh": "已处理输入",
+          "en": "processed"
+        },
+        "variant": "default"
+      }
+    ],
+    "steps": [
+      {
+        "zh": "输入可能被回显、编辑或解释为控制信号。",
+        "en": "Input may be echoed, edited or interpreted as signals."
+      },
+      {
+        "zh": "输出沿另一方向返回 master；窗口尺寸及控制终端属于额外路径。",
+        "en": "Output returns via the opposite direction; window size and controlling terminal are additional paths."
+      }
+    ],
+    "ref": "https://man7.org/linux/man-pages/man7/pty.7.html"
+  },
+  {
+    "chapter": "20",
+    "unit": "recovery",
+    "type": "workflow",
+    "title": {
+      "zh": "追加日志的恢复路径",
+      "en": "Append-only log recovery"
+    },
+    "conclusion": {
+      "zh": "重建索引应只接受协议允许的完整记录。",
+      "en": "Rebuild indexes only from complete records permitted by the protocol."
+    },
+    "nodes": [
+      {
+        "id": "scan",
+        "kind": "frontend",
+        "label": {
+          "zh": "读取记录头",
+          "en": "Read header"
+        },
+        "extra": []
+      },
+      {
+        "id": "complete",
+        "kind": "security",
+        "label": {
+          "zh": "记录完整?",
+          "en": "Complete record?"
+        },
+        "extra": []
+      },
+      {
+        "id": "valid",
+        "kind": "security",
+        "label": {
+          "zh": "校验通过?",
+          "en": "Checksum valid?"
+        },
+        "extra": []
+      },
+      {
+        "id": "index",
+        "kind": "backend",
+        "label": {
+          "zh": "更新索引",
+          "en": "Update index"
+        },
+        "extra": []
+      },
+      {
+        "id": "tail",
+        "kind": "backend",
+        "label": {
+          "zh": "处理不完整尾",
+          "en": "Handle tail"
+        },
+        "extra": []
+      },
+      {
+        "id": "error",
+        "kind": "external",
+        "label": {
+          "zh": "报告损坏",
+          "en": "Report corruption"
+        },
+        "extra": []
+      }
+    ],
+    "edges": [
+      {
+        "from": "scan",
+        "to": "complete",
+        "label": {
+          "zh": "",
+          "en": ""
+        },
+        "variant": "default"
+      },
+      {
+        "from": "complete",
+        "to": "valid",
+        "label": {
+          "zh": "是",
+          "en": "yes"
+        },
+        "variant": "default"
+      },
+      {
+        "from": "complete",
+        "to": "tail",
+        "label": {
+          "zh": "否",
+          "en": "no"
+        },
+        "variant": "default"
+      },
+      {
+        "from": "valid",
+        "to": "index",
+        "label": {
+          "zh": "是",
+          "en": "yes"
+        },
+        "variant": "default"
+      },
+      {
+        "from": "valid",
+        "to": "error",
+        "label": {
+          "zh": "否",
+          "en": "no"
+        },
+        "variant": "default"
+      }
+    ],
+    "steps": [
+      {
+        "zh": "循环读取完整记录，按顺序重放最新值或 tombstone。",
+        "en": "Iterate complete records and replay latest values/tombstones in order."
+      },
+      {
+        "zh": "明确的不完整尾部与中间损坏不同；后者不可静默截断。",
+        "en": "An incomplete tail differs from interior corruption; do not silently truncate the latter."
+      }
+    ],
+    "ref": "https://www.sqlite.org/atomiccommit.html"
+  },
+  {
+    "chapter": "21",
+    "unit": "uncertain",
+    "type": "lifecycle",
+    "title": {
+      "zh": "任务提交与未知远端结果",
+      "en": "Job submission and uncertain remote outcomes"
+    },
+    "conclusion": {
+      "zh": "发送后响应丢失必须进入协调，不应无条件重试。",
+      "en": "A lost response after sending requires reconciliation, not blind retry."
+    },
+    "nodes": [
+      {
+        "id": "queued",
+        "kind": "start",
+        "label": {
+          "zh": "已排队",
+          "en": "Queued"
+        },
+        "extra": []
+      },
+      {
+        "id": "running",
+        "kind": "active",
+        "label": {
+          "zh": "处理中",
+          "en": "Running"
+        },
+        "extra": []
+      },
+      {
+        "id": "accepted",
+        "kind": "success",
+        "label": {
+          "zh": "已接受",
+          "en": "Accepted"
+        },
+        "extra": []
+      },
+      {
+        "id": "uncertain",
+        "kind": "waiting",
+        "label": {
+          "zh": "结果未知",
+          "en": "Uncertain"
+        },
+        "extra": []
+      },
+      {
+        "id": "failed",
+        "kind": "failure",
+        "label": {
+          "zh": "永久失败",
+          "en": "Failed"
+        },
+        "extra": []
+      }
+    ],
+    "edges": [
+      {
+        "from": "queued",
+        "to": "running",
+        "label": {
+          "zh": "领取",
+          "en": "claim"
+        },
+        "variant": "default"
+      },
+      {
+        "from": "running",
+        "to": "accepted",
+        "label": {
+          "zh": "确认",
+          "en": "ack"
+        },
+        "variant": "default"
+      },
+      {
+        "from": "running",
+        "to": "uncertain",
+        "label": {
+          "zh": "响应丢失",
+          "en": "lost reply"
+        },
+        "variant": "default"
+      },
+      {
+        "from": "uncertain",
+        "to": "accepted",
+        "label": {
+          "zh": "查询已接受",
+          "en": "found"
+        },
+        "variant": "default"
+      },
+      {
+        "from": "uncertain",
+        "to": "queued",
+        "label": {
+          "zh": "确认未执行",
+          "en": "confirmed absent"
+        },
+        "variant": "default"
+      },
+      {
+        "from": "running",
+        "to": "failed",
+        "label": {
+          "zh": "永久错误",
+          "en": "permanent"
+        },
+        "variant": "default"
+      }
+    ],
+    "steps": [
+      {
+        "zh": "Accepted 不表示纸张已打印，只是示例服务远端接受。",
+        "en": "Accepted is not physical printing; it represents mock remote acceptance."
+      },
+      {
+        "zh": "查询未确认时保持 uncertain；仅在明确可重试的条件下重新排队。",
+        "en": "Keep uncertain until confirmed; requeue only under defined retry-safe conditions."
+      }
+    ],
+    "ref": "https://www.rfc-editor.org/rfc/rfc8011.html"
+  }
+]
