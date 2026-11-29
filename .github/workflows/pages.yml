@@ -27,28 +27,13 @@ jobs:
         run: |
           node --check docs/app.js
           node --check docs/workbench.js
+          node --check docs/visuals.js
+          node scripts/check-visuals.mjs
           node scripts/check.mjs
           sh scripts/check-examples.sh
           python3 scripts/check-projects.py
           python3 scripts/check-guides.py
           python3 scripts/check-case-labs.py
-      - name: Checkout Archify (pinned)
-        uses: actions/checkout@v4
-        with:
-          repository: tt-a1i/archify
-          ref: b42e7d7fd769f47159b5894609b25201b4ce6064
-          path: .archify
-          persist-credentials: false
-      - name: Generate native teaching explainers
-        run: ARCHIFY_CLI="$PWD/.archify/archify/bin/archify.mjs" node scripts/build-archify.mjs
-      - name: Build guided Archify stories
-        run: ARCHIFY_CLI="$PWD/.archify/archify/bin/archify.mjs" node scripts/build-story.mjs
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: archify-build-evidence
-          path: build/archify/
-          if-no-files-found: ignore
       - name: Install CJK fonts
         run: sudo apt-get update && sudo apt-get install -y fonts-noto-cjk
       - name: Install browser test driver

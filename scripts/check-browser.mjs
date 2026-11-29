@@ -31,9 +31,14 @@ try {
   await page.evaluate(()=>location.hash='03-offset');
   await page.waitForFunction(()=>location.hash==='#03-offset'&&document.querySelector('[data-wb="dup"]'));
   await page.locator('[data-step="1"]').click();assert(await page.locator('#guide-body').innerText().then(s=>s.includes('dup')));await page.locator('[data-guide-quiz] input').nth(2).check();assert(await page.locator('[data-guide-quiz] .feedback').innerText().then(s=>s.includes('正确')));await page.locator('[data-guided]').screenshot({path:'build/screenshots/05-guided.png',style:'.masthead { visibility:hidden }'});await page.evaluate(()=>window.scrollTo(0,0));await page.screenshot({path:'build/screenshots/02-unit-light.png'});
-  await page.locator('.figure').scrollIntoViewIfNeeded();await page.frameLocator('.archify-frame').locator('#mechanism-panel').waitFor({state:'visible'});await page.locator('.figure').screenshot({path:'build/screenshots/06-native-embedded.png',style:'.masthead { visibility:hidden }'});
-  await page.locator('[data-native-mode="explore"]').click();await page.locator('#visual-dialog').waitFor({state:'visible'});await page.frameLocator('#visual-frame').locator('#btn-theme').waitFor({timeout:15000});assert(await page.evaluate(()=>{const r=document.querySelector('#visual-dialog').getBoundingClientRect();return r.top>=0&&r.bottom<=innerHeight+1}),'dialog contained in desktop viewport');await page.screenshot({path:'build/screenshots/08-native-explore.png'});await page.locator('#visual-close').click();assert(!(await page.locator('#visual-dialog').isVisible()));await page.locator('[data-native-mode="story"]').click();await page.frameLocator('#visual-frame').locator('#archify-story-payload').waitFor({state:'attached'});await page.waitForFunction(()=>{let s=document.querySelector('#visual-frame')?.contentWindow?.Archify?.story?.state?.();return s?.view==='story'&&s.duration>0&&s.time>0},null,{timeout:20000});await page.screenshot({path:'build/screenshots/09-native-story.png'});await page.locator('#visual-close').click();
-  await page.locator('[data-guide-focus]').click();await page.waitForFunction(()=>{let f=document.querySelector('#visual-frame');return f?.contentDocument?.querySelector('#focus-id')?.textContent.includes('fd4')});await page.screenshot({path:'build/screenshots/11-native-focus.png'});await page.locator('#visual-close').click();assert(await page.locator('[data-guide-focus]').evaluate(b=>document.activeElement===b),'focus returns to originating guide step');
+  await page.locator('#mechanism-map').scrollIntoViewIfNeeded();
+  await page.locator('[data-map-node="fd4"]').click();
+  assert.equal(await page.locator('[data-map-node="fd4"]').getAttribute('aria-pressed'),'true');
+  assert(await page.locator('.map-relations').innerText().then(s=>s.includes('OFD')));
+  await page.locator('[data-guide-focus]').click();
+  assert.equal(await page.locator('[data-map-node="fd4"]').getAttribute('aria-pressed'),'true');
+  await page.locator('.figure').screenshot({path:'build/screenshots/06-inline-mechanism.png',style:'.masthead { visibility:hidden }'});
+  assert.equal(await page.locator('iframe').count(),0);
   await page.locator('[data-wb="dup"]').click();
   await page.locator('[data-wb="read"]').click();
   await page.locator('[data-wb="select"]').click();
@@ -46,7 +51,8 @@ try {
   await page.locator('#complete-unit').waitFor();
   assert(await page.locator('#complete-unit').innerText().then(s=>s.includes('取消')),'completion persists');
   await page.locator('#theme').click();
-  await page.locator('[data-native-mode="explore"]').click();await page.waitForFunction(()=>document.querySelector('#visual-frame')?.contentDocument?.documentElement?.dataset.theme==='dark');await page.screenshot({path:'build/screenshots/12-native-dark.png'});await page.locator('#visual-close').click();
+  assert.equal(await page.locator('html').getAttribute('data-theme'),'dark');
+  await page.locator('.figure').screenshot({path:'build/screenshots/08-mechanism-dark.png',style:'.masthead { visibility:hidden }'});
   await page.evaluate(()=>window.scrollTo(0,0));await page.screenshot({path:'build/screenshots/03-unit-dark.png'});
   await page.locator('textarea').fill('draft persists');
   await page.locator('#language').click();
@@ -60,25 +66,20 @@ try {
   await page.locator('#search-results a').first().click();
   await page.evaluate(()=>location.hash='03-controls');await page.locator('[data-case]').waitFor();await page.locator('[data-case] details summary').click();assert(await page.locator('[data-case] details').evaluate(x=>x.open));assert(await page.locator('#verified-case-lab').isVisible());await page.locator('[data-case]').screenshot({path:'build/screenshots/07-worked-case.png',style:'.masthead { visibility:hidden }'});
   await page.evaluate(()=>location.hash='projects');await page.locator('#project-0').waitFor();assert.equal(await page.locator('.case-reasoning').count(),4);await page.evaluate(()=>location.hash='review');await page.locator('#needs-review').waitFor();assert(await page.locator('#main').innerText().then(s=>s.includes('分步课程应用题答对')));
-  const manifest=JSON.parse(await readFile('docs/archify/manifest.json','utf8'));
-  const keys=Object.keys(manifest);
-  assert.equal(keys.filter(k=>/^\d\d-(zh|en)$/.test(k)).length,42);
-  const native=await browser.newPage({viewport:{width:1440,height:960}});
-  assert.equal(keys.length,54);assert.equal(keys.filter(k=>manifest[k].story).length,8);
-  for(const k of keys){
-    const entry=manifest[k],href=typeof entry==='string'?entry:entry.path||entry.url||entry.file;
-    assert(href,'missing path '+k);
-    const url=new URL(href.replace(/^docs\//,''),base);
-    const response=await native.goto(url.href,{waitUntil:'domcontentloaded'});
-    assert(response.ok(),'native page '+k);await native.locator('#mechanism-panel').waitFor({state:'visible',timeout:5000});assert(entry.viewer&&entry.sha256&&entry.nodes.length,'native payload manifest '+k);const direct=await native.goto(new URL(entry.viewer+'?theme=light',base).href,{waitUntil:'domcontentloaded'});assert(direct.ok(),'direct native '+k);assert.equal(await native.locator('html').getAttribute('data-theme'),'light');
+  const maps=JSON.parse(await readFile('docs/data/visuals.json','utf8'));
+  for(const lang of ['zh','en']){
+    if(lang==='en')await page.locator('#language').click();
+    for(const m of maps){const id=m.chapter+'-'+m.unit;await page.evaluate(id=>location.hash=id,id);await page.locator('[data-visual="'+id+'"] .map-svg').waitFor();assert.equal(await page.locator('[data-map-node]').count(),m.nodes.length,id);assert.equal(await page.locator('iframe').count(),0,id);}
   }
-  await native.close();
+  await page.locator('#language').click();
+  await page.evaluate(()=>location.hash='10-masks');await page.locator('[data-map-action="next"]').waitFor();await page.locator('[data-map-action="reset"]').click();await page.locator('[data-map-action="next"]').click();assert(await page.locator('.map-inspector').innerText().then(s=>s.includes('2 / 5')));await page.locator('.figure').screenshot({path:'build/screenshots/09-sequence.png',style:'.masthead { visibility:hidden }'});
+  await page.evaluate(()=>location.hash='18-vmin');await page.locator('[data-map-action="take:0"]').waitFor();await page.locator('[data-map-action="take:0"]').click();await page.locator('[data-map-action="take:1"]').click();await page.locator('[data-map-action="take:3"]').click();assert(await page.locator('.map-inspector').innerText().then(s=>s.includes('立即')));await page.locator('[data-map-action="back"]').click();await page.locator('[data-map-action="take:4"]').waitFor();await page.locator('.figure').screenshot({path:'build/screenshots/11-decision.png',style:'.masthead { visibility:hidden }'});
   await page.setViewportSize({width:1280,height:800});
   await page.evaluate(()=>location.hash='03-offset');
   await page.locator('[data-guided]').waitFor();
   assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'1280 desktop horizontal overflow');
   await page.screenshot({path:'build/screenshots/10-desktop-1280.png'});
-  await page.evaluate(()=>location.hash='08-fork');await page.locator('[data-native-mode="story"]').waitFor();
+  await page.evaluate(()=>location.hash='08-fork');await page.locator('[data-visual="08-fork"] .map-svg').waitFor();
   await page.evaluate(()=>location.hash='home');await page.locator('.home-hero').waitFor();
   assert(await page.locator('.hero-sub .primary').getAttribute('href')==='#08-fork','continue last unit');
   assert.deepEqual(errors,[]);

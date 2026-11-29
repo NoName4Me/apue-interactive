@@ -14,7 +14,6 @@
     "nodes": [
       {
         "id": "app",
-        "kind": "frontend",
         "label": {
           "zh": "应用",
           "en": "Application"
@@ -23,7 +22,6 @@
       },
       {
         "id": "lib",
-        "kind": "backend",
         "label": {
           "zh": "C 库",
           "en": "C library"
@@ -32,7 +30,6 @@
       },
       {
         "id": "os",
-        "kind": "backend",
         "label": {
           "zh": "内核",
           "en": "Kernel"
@@ -123,7 +120,6 @@
     "nodes": [
       {
         "id": "root",
-        "kind": "root",
         "label": {
           "zh": "系统接口",
           "en": "System interfaces"
@@ -132,7 +128,6 @@
       },
       {
         "id": "c",
-        "kind": "root",
         "label": {
           "zh": "ISO C",
           "en": "ISO C"
@@ -143,7 +138,6 @@
       },
       {
         "id": "posix",
-        "kind": "root",
         "label": {
           "zh": "POSIX",
           "en": "POSIX"
@@ -154,7 +148,6 @@
       },
       {
         "id": "ext",
-        "kind": "root",
         "label": {
           "zh": "专有扩展",
           "en": "Extensions"
@@ -165,7 +158,6 @@
       },
       {
         "id": "poll",
-        "kind": "root",
         "label": {
           "zh": "poll",
           "en": "poll"
@@ -176,7 +168,6 @@
       },
       {
         "id": "epoll",
-        "kind": "root",
         "label": {
           "zh": "epoll · Linux",
           "en": "epoll · Linux"
@@ -187,7 +178,6 @@
       },
       {
         "id": "kqueue",
-        "kind": "root",
         "label": {
           "zh": "kqueue · BSD",
           "en": "kqueue · BSD"
@@ -225,7 +215,6 @@
     "nodes": [
       {
         "id": "fd3",
-        "kind": "frontend",
         "label": {
           "zh": "fd 3",
           "en": "fd 3"
@@ -234,7 +223,6 @@
       },
       {
         "id": "fd4",
-        "kind": "frontend",
         "label": {
           "zh": "fd 4 · dup",
           "en": "fd 4 · dup"
@@ -243,7 +231,6 @@
       },
       {
         "id": "fd5",
-        "kind": "frontend",
         "label": {
           "zh": "fd 5 · open",
           "en": "fd 5 · open"
@@ -252,7 +239,6 @@
       },
       {
         "id": "ofd1",
-        "kind": "backend",
         "label": {
           "zh": "OFD A",
           "en": "OFD A"
@@ -261,7 +247,6 @@
       },
       {
         "id": "ofd2",
-        "kind": "backend",
         "label": {
           "zh": "OFD B",
           "en": "OFD B"
@@ -270,7 +255,6 @@
       },
       {
         "id": "inode",
-        "kind": "database",
         "label": {
           "zh": "同一文件",
           "en": "Same file"
@@ -356,7 +340,6 @@
     "nodes": [
       {
         "id": "a",
-        "kind": "frontend",
         "label": {
           "zh": "目录项 A",
           "en": "Name A"
@@ -365,7 +348,6 @@
       },
       {
         "id": "b",
-        "kind": "frontend",
         "label": {
           "zh": "目录项 B",
           "en": "Name B"
@@ -374,7 +356,6 @@
       },
       {
         "id": "f",
-        "kind": "frontend",
         "label": {
           "zh": "打开 fd",
           "en": "Open fd"
@@ -383,7 +364,6 @@
       },
       {
         "id": "ofd",
-        "kind": "backend",
         "label": {
           "zh": "OFD",
           "en": "OFD"
@@ -392,7 +372,6 @@
       },
       {
         "id": "inode",
-        "kind": "database",
         "label": {
           "zh": "inode",
           "en": "inode"
@@ -469,7 +448,6 @@
     "nodes": [
       {
         "id": "app",
-        "kind": "frontend",
         "label": {
           "zh": "应用",
           "en": "Application"
@@ -478,7 +456,6 @@
       },
       {
         "id": "lib",
-        "kind": "backend",
         "label": {
           "zh": "stdio 缓冲",
           "en": "stdio buffer"
@@ -487,7 +464,6 @@
       },
       {
         "id": "cache",
-        "kind": "database",
         "label": {
           "zh": "页缓存",
           "en": "Page cache"
@@ -496,7 +472,6 @@
       },
       {
         "id": "disk",
-        "kind": "database",
         "label": {
           "zh": "存储",
           "en": "Storage"
@@ -560,7 +535,6 @@
     "nodes": [
       {
         "id": "app",
-        "kind": "frontend",
         "label": {
           "zh": "调用方",
           "en": "Caller"
@@ -569,7 +543,6 @@
       },
       {
         "id": "lib",
-        "kind": "backend",
         "label": {
           "zh": "账号接口",
           "en": "Account API"
@@ -578,7 +551,6 @@
       },
       {
         "id": "db",
-        "kind": "database",
         "label": {
           "zh": "解析后端",
           "en": "Lookup backend"
@@ -669,7 +641,6 @@
     "nodes": [
       {
         "id": "old",
-        "kind": "frontend",
         "label": {
           "zh": "旧程序",
           "en": "Old program"
@@ -678,7 +649,6 @@
       },
       {
         "id": "os",
-        "kind": "backend",
         "label": {
           "zh": "内核",
           "en": "Kernel"
@@ -687,7 +657,6 @@
       },
       {
         "id": "loader",
-        "kind": "backend",
         "label": {
           "zh": "装载器",
           "en": "Loader"
@@ -696,7 +665,6 @@
       },
       {
         "id": "main",
-        "kind": "frontend",
         "label": {
           "zh": "新程序",
           "en": "New program"
@@ -760,7 +728,6 @@
     "nodes": [
       {
         "id": "new",
-        "kind": "start",
         "label": {
           "zh": "创建",
           "en": "Created"
@@ -769,7 +736,6 @@
       },
       {
         "id": "run",
-        "kind": "active",
         "label": {
           "zh": "运行",
           "en": "Running"
@@ -778,7 +744,6 @@
       },
       {
         "id": "wait",
-        "kind": "waiting",
         "label": {
           "zh": "阻塞",
           "en": "Blocked"
@@ -787,7 +752,6 @@
       },
       {
         "id": "zombie",
-        "kind": "waiting",
         "label": {
           "zh": "已退出",
           "en": "Zombie"
@@ -796,7 +760,6 @@
       },
       {
         "id": "reaped",
-        "kind": "success",
         "label": {
           "zh": "已回收",
           "en": "Reaped"
@@ -878,7 +841,6 @@
     "nodes": [
       {
         "id": "session",
-        "kind": "root",
         "label": {
           "zh": "会话 SID 100",
           "en": "Session SID 100"
@@ -887,7 +849,6 @@
       },
       {
         "id": "shell",
-        "kind": "root",
         "label": {
           "zh": "Shell 组",
           "en": "Shell group"
@@ -898,7 +859,6 @@
       },
       {
         "id": "job",
-        "kind": "root",
         "label": {
           "zh": "前台组",
           "en": "Foreground group"
@@ -909,7 +869,6 @@
       },
       {
         "id": "bg",
-        "kind": "root",
         "label": {
           "zh": "后台组",
           "en": "Background group"
@@ -920,7 +879,6 @@
       },
       {
         "id": "p1",
-        "kind": "root",
         "label": {
           "zh": "命令 A",
           "en": "Command A"
@@ -931,7 +889,6 @@
       },
       {
         "id": "p2",
-        "kind": "root",
         "label": {
           "zh": "命令 B",
           "en": "Command B"
@@ -942,7 +899,6 @@
       },
       {
         "id": "p3",
-        "kind": "root",
         "label": {
           "zh": "任务 C",
           "en": "Job C"
@@ -980,7 +936,6 @@
     "nodes": [
       {
         "id": "main",
-        "kind": "frontend",
         "label": {
           "zh": "主程序",
           "en": "Main"
@@ -989,7 +944,6 @@
       },
       {
         "id": "os",
-        "kind": "backend",
         "label": {
           "zh": "内核",
           "en": "Kernel"
@@ -998,7 +952,6 @@
       },
       {
         "id": "peer",
-        "kind": "external",
         "label": {
           "zh": "信号来源",
           "en": "Sender"
@@ -1080,7 +1033,6 @@
     "nodes": [
       {
         "id": "consumer",
-        "kind": "frontend",
         "label": {
           "zh": "消费者",
           "en": "Consumer"
@@ -1089,7 +1041,6 @@
       },
       {
         "id": "lock",
-        "kind": "backend",
         "label": {
           "zh": "锁与条件",
           "en": "Mutex + condition"
@@ -1098,7 +1049,6 @@
       },
       {
         "id": "producer",
-        "kind": "frontend",
         "label": {
           "zh": "生产者",
           "en": "Producer"
@@ -1189,7 +1139,6 @@
     "nodes": [
       {
         "id": "a",
-        "kind": "frontend",
         "label": {
           "zh": "调用线程 A",
           "en": "Calling thread A"
@@ -1198,7 +1147,6 @@
       },
       {
         "id": "b",
-        "kind": "frontend",
         "label": {
           "zh": "线程 B",
           "en": "Thread B"
@@ -1207,7 +1155,6 @@
       },
       {
         "id": "lock",
-        "kind": "security",
         "label": {
           "zh": "父进程锁",
           "en": "Parent mutex"
@@ -1216,7 +1163,6 @@
       },
       {
         "id": "child",
-        "kind": "backend",
         "label": {
           "zh": "子进程 A",
           "en": "Child A"
@@ -1225,7 +1171,6 @@
       },
       {
         "id": "copy",
-        "kind": "security",
         "label": {
           "zh": "复制的锁状态",
           "en": "Copied mutex"
@@ -1298,7 +1243,6 @@
     "nodes": [
       {
         "id": "boot",
-        "kind": "start",
         "label": {
           "zh": "启动",
           "en": "Starting"
@@ -1307,7 +1251,6 @@
       },
       {
         "id": "ready",
-        "kind": "active",
         "label": {
           "zh": "就绪",
           "en": "Ready"
@@ -1316,7 +1259,6 @@
       },
       {
         "id": "drain",
-        "kind": "waiting",
         "label": {
           "zh": "排空",
           "en": "Draining"
@@ -1325,7 +1267,6 @@
       },
       {
         "id": "done",
-        "kind": "success",
         "label": {
           "zh": "退出",
           "en": "Exited"
@@ -1334,7 +1275,6 @@
       },
       {
         "id": "failure",
-        "kind": "failure",
         "label": {
           "zh": "失败",
           "en": "Failed"
@@ -1416,7 +1356,6 @@
     "nodes": [
       {
         "id": "peer",
-        "kind": "external",
         "label": {
           "zh": "写端",
           "en": "Writer"
@@ -1425,7 +1364,6 @@
       },
       {
         "id": "os",
-        "kind": "backend",
         "label": {
           "zh": "内核缓冲",
           "en": "Kernel buffer"
@@ -1434,7 +1372,6 @@
       },
       {
         "id": "app",
-        "kind": "frontend",
         "label": {
           "zh": "事件循环",
           "en": "Event loop"
@@ -1534,7 +1471,6 @@
     "nodes": [
       {
         "id": "writer",
-        "kind": "frontend",
         "label": {
           "zh": "生产者",
           "en": "Producer"
@@ -1543,7 +1479,6 @@
       },
       {
         "id": "buffer",
-        "kind": "messagebus",
         "label": {
           "zh": "内核管道",
           "en": "Kernel pipe"
@@ -1552,7 +1487,6 @@
       },
       {
         "id": "reader",
-        "kind": "backend",
         "label": {
           "zh": "消费者",
           "en": "Consumer"
@@ -1607,7 +1541,6 @@
     "nodes": [
       {
         "id": "c",
-        "kind": "frontend",
         "label": {
           "zh": "客户端",
           "en": "Client"
@@ -1616,7 +1549,6 @@
       },
       {
         "id": "os",
-        "kind": "backend",
         "label": {
           "zh": "TCP 内核",
           "en": "TCP kernel"
@@ -1625,7 +1557,6 @@
       },
       {
         "id": "s",
-        "kind": "frontend",
         "label": {
           "zh": "服务器",
           "en": "Server"
@@ -1734,7 +1665,6 @@
     "nodes": [
       {
         "id": "broker",
-        "kind": "frontend",
         "label": {
           "zh": "代理 fd 3",
           "en": "Broker fd 3"
@@ -1743,7 +1673,6 @@
       },
       {
         "id": "socket",
-        "kind": "messagebus",
         "label": {
           "zh": "UNIX socket",
           "en": "UNIX socket"
@@ -1752,7 +1681,6 @@
       },
       {
         "id": "client",
-        "kind": "frontend",
         "label": {
           "zh": "客户端 fd 7",
           "en": "Client fd 7"
@@ -1761,7 +1689,6 @@
       },
       {
         "id": "ofd",
-        "kind": "backend",
         "label": {
           "zh": "共享 OFD",
           "en": "Shared OFD"
@@ -1770,7 +1697,6 @@
       },
       {
         "id": "file",
-        "kind": "database",
         "label": {
           "zh": "文件",
           "en": "File"
@@ -1852,7 +1778,6 @@
     "nodes": [
       {
         "id": "read",
-        "kind": "frontend",
         "label": {
           "zh": "非规范 read",
           "en": "Noncanonical read"
@@ -1861,7 +1786,6 @@
       },
       {
         "id": "min",
-        "kind": "security",
         "label": {
           "zh": "MIN 为 0?",
           "en": "MIN zero?"
@@ -1870,7 +1794,6 @@
       },
       {
         "id": "time0",
-        "kind": "security",
         "label": {
           "zh": "TIME 为 0?",
           "en": "TIME zero?"
@@ -1879,7 +1802,6 @@
       },
       {
         "id": "time1",
-        "kind": "security",
         "label": {
           "zh": "TIME 为 0?",
           "en": "TIME zero?"
@@ -1888,7 +1810,6 @@
       },
       {
         "id": "instant",
-        "kind": "backend",
         "label": {
           "zh": "立即返回",
           "en": "Immediate"
@@ -1897,7 +1818,6 @@
       },
       {
         "id": "timer",
-        "kind": "backend",
         "label": {
           "zh": "调用起计时",
           "en": "Call timer"
@@ -1906,7 +1826,6 @@
       },
       {
         "id": "wait",
-        "kind": "backend",
         "label": {
           "zh": "等待 MIN",
           "en": "Wait for MIN"
@@ -1915,7 +1834,6 @@
       },
       {
         "id": "interval",
-        "kind": "backend",
         "label": {
           "zh": "首字节后计时",
           "en": "Interbyte timer"
@@ -2015,7 +1933,6 @@
     "nodes": [
       {
         "id": "terminal",
-        "kind": "frontend",
         "label": {
           "zh": "终端代理",
           "en": "Terminal proxy"
@@ -2024,7 +1941,6 @@
       },
       {
         "id": "master",
-        "kind": "backend",
         "label": {
           "zh": "PTY master",
           "en": "PTY master"
@@ -2033,7 +1949,6 @@
       },
       {
         "id": "discipline",
-        "kind": "backend",
         "label": {
           "zh": "行规程",
           "en": "Line discipline"
@@ -2042,7 +1957,6 @@
       },
       {
         "id": "slave",
-        "kind": "frontend",
         "label": {
           "zh": "应用 stdin",
           "en": "App stdin"
@@ -2106,7 +2020,6 @@
     "nodes": [
       {
         "id": "scan",
-        "kind": "frontend",
         "label": {
           "zh": "读取记录头",
           "en": "Read header"
@@ -2115,7 +2028,6 @@
       },
       {
         "id": "complete",
-        "kind": "security",
         "label": {
           "zh": "记录完整?",
           "en": "Complete record?"
@@ -2124,7 +2036,6 @@
       },
       {
         "id": "valid",
-        "kind": "security",
         "label": {
           "zh": "校验通过?",
           "en": "Checksum valid?"
@@ -2133,7 +2044,6 @@
       },
       {
         "id": "index",
-        "kind": "backend",
         "label": {
           "zh": "更新索引",
           "en": "Update index"
@@ -2142,7 +2052,6 @@
       },
       {
         "id": "tail",
-        "kind": "backend",
         "label": {
           "zh": "处理不完整尾",
           "en": "Handle tail"
@@ -2151,7 +2060,6 @@
       },
       {
         "id": "error",
-        "kind": "external",
         "label": {
           "zh": "报告损坏",
           "en": "Report corruption"
@@ -2233,7 +2141,6 @@
     "nodes": [
       {
         "id": "queued",
-        "kind": "start",
         "label": {
           "zh": "已排队",
           "en": "Queued"
@@ -2242,7 +2149,6 @@
       },
       {
         "id": "running",
-        "kind": "active",
         "label": {
           "zh": "处理中",
           "en": "Running"
@@ -2251,7 +2157,6 @@
       },
       {
         "id": "accepted",
-        "kind": "success",
         "label": {
           "zh": "已接受",
           "en": "Accepted"
@@ -2260,7 +2165,6 @@
       },
       {
         "id": "uncertain",
-        "kind": "waiting",
         "label": {
           "zh": "结果未知",
           "en": "Uncertain"
@@ -2269,7 +2173,6 @@
       },
       {
         "id": "failed",
-        "kind": "failure",
         "label": {
           "zh": "永久失败",
           "en": "Failed"
@@ -2360,7 +2263,6 @@
     "nodes": [
       {
         "id": "program",
-        "kind": "frontend",
         "label": {
           "zh": "应用程序",
           "en": "Application"
@@ -2369,7 +2271,6 @@
       },
       {
         "id": "headers",
-        "kind": "backend",
         "label": {
           "zh": "编译时宏",
           "en": "Header macros"
@@ -2378,7 +2279,6 @@
       },
       {
         "id": "sysconf",
-        "kind": "backend",
         "label": {
           "zh": "sysconf",
           "en": "sysconf"
@@ -2387,7 +2287,6 @@
       },
       {
         "id": "pathconf",
-        "kind": "backend",
         "label": {
           "zh": "pathconf / fpathconf",
           "en": "pathconf / fpathconf"
@@ -2396,7 +2295,6 @@
       },
       {
         "id": "kernel",
-        "kind": "database",
         "label": {
           "zh": "运行时资源",
           "en": "Runtime resources"
@@ -2405,7 +2303,6 @@
       },
       {
         "id": "fs",
-        "kind": "database",
         "label": {
           "zh": "挂载文件系统",
           "en": "Mounted filesystem"
@@ -2487,7 +2384,6 @@
     "nodes": [
       {
         "id": "instant",
-        "kind": "frontend",
         "label": {
           "zh": "time_t 时间点",
           "en": "time_t instant"
@@ -2496,7 +2392,6 @@
       },
       {
         "id": "utc",
-        "kind": "backend",
         "label": {
           "zh": "gmtime",
           "en": "gmtime"
@@ -2505,7 +2400,6 @@
       },
       {
         "id": "local",
-        "kind": "backend",
         "label": {
           "zh": "localtime",
           "en": "localtime"
@@ -2514,7 +2408,6 @@
       },
       {
         "id": "zone",
-        "kind": "database",
         "label": {
           "zh": "时区规则",
           "en": "Zone rules"
@@ -2523,7 +2416,6 @@
       },
       {
         "id": "fields",
-        "kind": "database",
         "label": {
           "zh": "struct tm",
           "en": "struct tm"
@@ -2605,7 +2497,6 @@
     "nodes": [
       {
         "id": "process",
-        "kind": "frontend",
         "label": {
           "zh": "应用指针",
           "en": "Application pointer"
@@ -2614,7 +2505,6 @@
       },
       {
         "id": "alloc",
-        "kind": "backend",
         "label": {
           "zh": "用户态分配器",
           "en": "Userspace allocator"
@@ -2623,7 +2513,6 @@
       },
       {
         "id": "va",
-        "kind": "backend",
         "label": {
           "zh": "虚拟地址空间",
           "en": "Virtual address space"
@@ -2632,7 +2521,6 @@
       },
       {
         "id": "kernel",
-        "kind": "backend",
         "label": {
           "zh": "内核页管理",
           "en": "Kernel page management"
@@ -2641,7 +2529,6 @@
       },
       {
         "id": "pages",
-        "kind": "database",
         "label": {
           "zh": "驻留物理页",
           "en": "Resident pages"
@@ -2714,7 +2601,6 @@
     "nodes": [
       {
         "id": "parent",
-        "kind": "frontend",
         "label": {
           "zh": "父进程",
           "en": "Parent"
@@ -2723,7 +2609,6 @@
       },
       {
         "id": "child",
-        "kind": "frontend",
         "label": {
           "zh": "子进程",
           "en": "Child"
@@ -2732,7 +2617,6 @@
       },
       {
         "id": "pmem",
-        "kind": "database",
         "label": {
           "zh": "父虚拟地址空间",
           "en": "Parent address space"
@@ -2741,7 +2625,6 @@
       },
       {
         "id": "cmem",
-        "kind": "database",
         "label": {
           "zh": "子虚拟地址空间",
           "en": "Child address space"
@@ -2750,7 +2633,6 @@
       },
       {
         "id": "ofd",
-        "kind": "backend",
         "label": {
           "zh": "共享 OFD",
           "en": "Shared OFD"
@@ -2823,7 +2705,6 @@
     "nodes": [
       {
         "id": "terminal",
-        "kind": "frontend",
         "label": {
           "zh": "控制终端",
           "en": "Controlling terminal"
@@ -2832,7 +2713,6 @@
       },
       {
         "id": "shell",
-        "kind": "backend",
         "label": {
           "zh": "Shell 进程组",
           "en": "Shell process group"
@@ -2841,7 +2721,6 @@
       },
       {
         "id": "job",
-        "kind": "backend",
         "label": {
           "zh": "前台作业组",
           "en": "Foreground job group"
@@ -2850,7 +2729,6 @@
       },
       {
         "id": "a",
-        "kind": "backend",
         "label": {
           "zh": "管道进程 A",
           "en": "Pipeline A"
@@ -2859,7 +2737,6 @@
       },
       {
         "id": "b",
-        "kind": "backend",
         "label": {
           "zh": "管道进程 B",
           "en": "Pipeline B"
@@ -2932,7 +2809,6 @@
     "nodes": [
       {
         "id": "client",
-        "kind": "frontend",
         "label": {
           "zh": "客户端",
           "en": "Client"
@@ -2941,7 +2817,6 @@
       },
       {
         "id": "stream",
-        "kind": "backend",
         "label": {
           "zh": "TCP 字节流",
           "en": "TCP byte stream"
@@ -2950,7 +2825,6 @@
       },
       {
         "id": "buffer",
-        "kind": "database",
         "label": {
           "zh": "接收缓冲",
           "en": "Receive buffer"
@@ -2959,7 +2833,6 @@
       },
       {
         "id": "parser",
-        "kind": "backend",
         "label": {
           "zh": "长度前缀解析",
           "en": "Length-prefix parser"
@@ -2968,7 +2841,6 @@
       },
       {
         "id": "handler",
-        "kind": "backend",
         "label": {
           "zh": "完整消息处理",
           "en": "Complete-message handler"
