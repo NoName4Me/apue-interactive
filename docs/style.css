@@ -100,3 +100,7 @@
 #visual-frame{flex:1;min-height:0;width:100%;border:0;background:var(--paper)}
 body:has(#visual-dialog[open]){overflow:hidden}
 button:focus-visible,a:focus-visible,summary:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+
+#visual-dialog{inset:0;margin:auto;width:min(96vw,1640px);height:min(94vh,1000px);box-shadow:0 12px 40px #0003}
+.guide-focus{color:var(--accent);font-size:12px;margin:0 0 12px;padding:6px 10px;background:var(--accent-bg)}
+@media(min-width:981px){.home-hero{padding-bottom:24px}.home-part-title{margin-top:32px}.home-part .chapter-index-row{min-height:58px}.figure-hint{max-width:90ch}}

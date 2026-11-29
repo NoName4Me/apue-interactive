@@ -32,7 +32,8 @@ try {
   await page.waitForFunction(()=>location.hash==='#03-offset'&&document.querySelector('[data-wb="dup"]'));
   await page.locator('[data-step="1"]').click();assert(await page.locator('#guide-body').innerText().then(s=>s.includes('dup')));await page.locator('[data-guide-quiz] input').nth(2).check();assert(await page.locator('[data-guide-quiz] .feedback').innerText().then(s=>s.includes('正确')));await page.locator('[data-guided]').screenshot({path:'build/screenshots/05-guided.png',style:'.masthead { visibility:hidden }'});await page.evaluate(()=>window.scrollTo(0,0));await page.screenshot({path:'build/screenshots/02-unit-light.png'});
   await page.locator('.figure').scrollIntoViewIfNeeded();await page.frameLocator('.archify-frame').locator('#mechanism-panel').waitFor({state:'visible'});await page.locator('.figure').screenshot({path:'build/screenshots/06-native-embedded.png',style:'.masthead { visibility:hidden }'});
-  await page.locator('[data-native-mode="explore"]').click();await page.locator('#visual-dialog').waitFor({state:'visible'});await page.frameLocator('#visual-frame').locator('#diagram-dialog[data-native-ready="true"]').waitFor({timeout:15000});await page.screenshot({path:'build/screenshots/08-native-explore.png'});await page.locator('#visual-close').click();assert(!(await page.locator('#visual-dialog').isVisible()));await page.locator('[data-native-mode="story"]').click();await page.frameLocator('#visual-frame').locator('#archify-story-payload').waitFor({state:'attached'});await page.waitForFunction(()=>document.querySelector('#visual-frame')?.contentWindow?.Archify?.story?.state);await page.screenshot({path:'build/screenshots/09-native-story.png'});await page.locator('#visual-close').click();
+  await page.locator('[data-native-mode="explore"]').click();await page.locator('#visual-dialog').waitFor({state:'visible'});await page.frameLocator('#visual-frame').locator('#btn-theme').waitFor({timeout:15000});assert(await page.evaluate(()=>{const r=document.querySelector('#visual-dialog').getBoundingClientRect();return r.top>=0&&r.bottom<=innerHeight+1}),'dialog contained in desktop viewport');await page.screenshot({path:'build/screenshots/08-native-explore.png'});await page.locator('#visual-close').click();assert(!(await page.locator('#visual-dialog').isVisible()));await page.locator('[data-native-mode="story"]').click();await page.frameLocator('#visual-frame').locator('#archify-story-payload').waitFor({state:'attached'});await page.waitForFunction(()=>{let s=document.querySelector('#visual-frame')?.contentWindow?.Archify?.story?.state?.();return s?.view==='story'&&s.duration>0&&s.time>0},null,{timeout:20000});await page.screenshot({path:'build/screenshots/09-native-story.png'});await page.locator('#visual-close').click();
+  await page.locator('[data-guide-focus]').click();await page.waitForFunction(()=>{let f=document.querySelector('#visual-frame');return f?.contentDocument?.querySelector('#focus-id')?.textContent.includes('fd4')});await page.screenshot({path:'build/screenshots/11-native-focus.png'});await page.locator('#visual-close').click();assert(await page.locator('[data-guide-focus]').evaluate(b=>document.activeElement===b),'focus returns to originating guide step');
   await page.locator('[data-wb="dup"]').click();
   await page.locator('[data-wb="read"]').click();
   await page.locator('[data-wb="select"]').click();
@@ -45,6 +46,7 @@ try {
   await page.locator('#complete-unit').waitFor();
   assert(await page.locator('#complete-unit').innerText().then(s=>s.includes('取消')),'completion persists');
   await page.locator('#theme').click();
+  await page.locator('[data-native-mode="explore"]').click();await page.waitForFunction(()=>document.querySelector('#visual-frame')?.contentDocument?.documentElement?.dataset.theme==='dark');await page.screenshot({path:'build/screenshots/12-native-dark.png'});await page.locator('#visual-close').click();
   await page.evaluate(()=>window.scrollTo(0,0));await page.screenshot({path:'build/screenshots/03-unit-dark.png'});
   await page.locator('textarea').fill('draft persists');
   await page.locator('#language').click();
@@ -68,7 +70,7 @@ try {
     assert(href,'missing path '+k);
     const url=new URL(href.replace(/^docs\//,''),base);
     const response=await native.goto(url.href,{waitUntil:'domcontentloaded'});
-    assert(response.ok(),'native page '+k);await native.locator('#mechanism-panel').waitFor({state:'visible',timeout:5000});
+    assert(response.ok(),'native page '+k);await native.locator('#mechanism-panel').waitFor({state:'visible',timeout:5000});assert(entry.viewer&&entry.sha256&&entry.nodes.length,'native payload manifest '+k);const direct=await native.goto(new URL(entry.viewer+'?theme=light',base).href,{waitUntil:'domcontentloaded'});assert(direct.ok(),'direct native '+k);assert.equal(await native.locator('html').getAttribute('data-theme'),'light');
   }
   await native.close();
   await page.setViewportSize({width:1280,height:800});

@@ -35,3 +35,7 @@ Every chapter has an original guided deep lesson (82 steps in total), including 
 27 原生 Archify 机制模型（54 个双语 Explainer），覆盖每章并补足核心分步课程中的资源限制、日历时间、内存、fork、作业控制与 TCP 分帧；四个综合项目各含四个源码走读/故障实验节点。
 
 另有 23 个专题完整实验由 Linux CI 执行（与 21 个分步课程实验分开计数）；包含真实描述符、stdio、信号、pthread、锁、IPC、PTY，以及明确标注的哈希碰撞和离线 IPP 编码模型。其余情境任务不宣称均为可独立编译程序。浏览器验收遍历 155 个中文与 155 个英文单元，并检查主界面嵌入的原生图、案例展开、项目走读、复习统计和移动导航。
+
+## PC interaction review
+
+The desktop course opens the original Archify Viewer directly in a large centered in-page canvas. The pinned Explainer's native payload is extracted byte-for-byte and checked against its recorded length and SHA-256. Four key lessons (open files, fork, job control and TCP framing) attach bilingual Archify Stories to the same native graph instead of a separate diagram. Selected guided steps link to stable native node IDs. Browser acceptance exercises the direct Viewer, node focus, Story initialization/seek, both themes, and the desktop viewport; mobile is outside the current design target. Generic Archify component-type labels are visual categories, not UNIX subsystem semantics.

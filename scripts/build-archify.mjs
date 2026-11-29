@@ -1,6 +1,8 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import {spawnSync} from 'node:child_process';
+import {gunzipSync} from 'node:zlib';
+import {createHash} from 'node:crypto';
 const cli=process.env.ARCHIFY_CLI;
 if(!cli)throw Error('ARCHIFY_CLI must point to upstream bin/archify.mjs');
 const maps=JSON.parse(await fs.readFile('docs/data/visuals.json','utf8'));
@@ -45,7 +47,20 @@ for(const m of maps){
   await fs.writeFile(source,text);
   const r=spawnSync(process.execPath,[cli,'finalize','explainer',source,output,'--json'],{encoding:'utf8',timeout:120000,maxBuffer:12*1024*1024});
   await fs.writeFile(path.join(dir,'finalize.log'),(r.stdout||'')+'\n'+(r.stderr||''));
-  if(r.status===0){manifest[key+'-'+lang]={path:'archify/'+stem+'.html',type:m.type,unit:m.chapter+'-'+m.unit};console.log('PASS',stem,m.type)}
+  if(r.status===0){
+    // Extract the exact native Viewer from the pinned Archify Explainer; verify the producer's digest.
+    const html=await fs.readFile(output,'utf8');
+    const match=html.match(/<script\b[^>]*\bid=["']archify-explainer-prepared["'][^>]*>([\s\S]*?)<\/script>/);
+    if(!match)throw Error('Missing Archify prepared payload '+stem);
+    const native=JSON.parse(match[1]).preparedDiagrams.diagrams.mechanism;
+    const bytes=gunzipSync(Buffer.from(native.htmlGzip,'base64'));
+    if(bytes.length!==native.bytes||createHash('sha256').update(bytes).digest('hex')!==native.sha256)throw Error('Native payload digest mismatch '+stem);
+    const viewer='archify/'+stem+'-viewer.html';
+    await fs.writeFile('docs/'+viewer,bytes);
+    manifest[key+'-'+lang]={path:'archify/'+stem+'.html',viewer,type:m.type,unit:m.chapter+'-'+m.unit,nodes:native.semantic.nodes.map(n=>n.id),sha256:native.sha256};
+    await fs.writeFile(path.join(dir,'viewer-semantic.json'),JSON.stringify(native.semantic,null,2));
+    console.log('PASS',stem,m.type,'native digest verified');
+  }
   else{failures.push(stem);await fs.rm(output,{force:true});console.error('FAIL',stem,r.status,(r.stdout||r.stderr||'').slice(0,1800))}
  }
 }
