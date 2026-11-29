@@ -29,3 +29,5 @@ python3 scripts/check-projects.py
 ```
 
 GitHub Actions runs the content, lab and desktop Chromium checks before publishing to Pages. Visual review screenshots are available as workflow artifacts.
+
+The length-prefixed TCP experiment uses the same protocol as the lesson and tests partial headers, partial bodies, coalesced frames, oversized lengths and truncated EOF. Resource graphs expose distinct descriptor, open-file-description and file-object layers.

@@ -74,6 +74,11 @@ try {
   await page.locator('#language').click();
   await page.evaluate(()=>location.hash='10-masks');await page.locator('[data-map-action="next"]').waitFor();await page.locator('[data-map-action="reset"]').click();await page.locator('[data-map-action="next"]').click();assert(await page.locator('.map-inspector').innerText().then(s=>s.includes('2 / 5')));await page.locator('.figure').screenshot({path:'build/screenshots/09-sequence.png',style:'.masthead { visibility:hidden }'});
   await page.evaluate(()=>location.hash='18-vmin');await page.locator('[data-map-action="take:0"]').waitFor();await page.locator('[data-map-action="take:0"]').click();await page.locator('[data-map-action="take:1"]').click();await page.locator('[data-map-action="take:3"]').click();assert(await page.locator('.map-inspector').innerText().then(s=>s.includes('立即')));await page.locator('[data-map-action="back"]').click();await page.locator('[data-map-action="take:4"]').waitFor();await page.locator('.figure').screenshot({path:'build/screenshots/11-decision.png',style:'.masthead { visibility:hidden }'});
+  await page.evaluate(()=>location.hash='16-transfer');
+  await page.locator('#workbench-root [data-wb="recv"]').waitFor();
+  for(const a of ['recv','parse','recv','parse','recv','parse','parse','eof'])await page.locator('#workbench-root [data-wb="'+a+'"]').click();
+  assert(await page.locator('#workbench-root .wb-visual').innerText().then(s=>s.includes('"abc" / "z"')));
+  await page.locator('#workbench-root').screenshot({path:'build/screenshots/12-tcp-framing.png',style:'.masthead { visibility:hidden }'});
   await page.setViewportSize({width:1280,height:800});
   await page.evaluate(()=>location.hash='03-offset');
   await page.locator('[data-guided]').waitFor();
