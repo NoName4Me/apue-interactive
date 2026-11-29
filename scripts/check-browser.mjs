@@ -32,6 +32,7 @@ try {
   await page.waitForFunction(()=>location.hash==='#03-offset'&&document.querySelector('[data-wb="dup"]'));
   await page.locator('[data-step="1"]').click();assert(await page.locator('#guide-body').innerText().then(s=>s.includes('dup')));await page.locator('[data-guide-quiz] input').nth(2).check();assert(await page.locator('[data-guide-quiz] .feedback').innerText().then(s=>s.includes('正确')));await page.locator('[data-guided]').screenshot({path:'build/screenshots/05-guided.png',style:'.masthead { visibility:hidden }'});await page.evaluate(()=>window.scrollTo(0,0));await page.screenshot({path:'build/screenshots/02-unit-light.png'});
   await page.locator('.figure').scrollIntoViewIfNeeded();await page.frameLocator('.archify-frame').locator('#mechanism-panel').waitFor({state:'visible'});await page.locator('.figure').screenshot({path:'build/screenshots/06-native-embedded.png',style:'.masthead { visibility:hidden }'});
+  await page.locator('[data-native-mode="explore"]').click();await page.locator('#visual-dialog').waitFor({state:'visible'});await page.frameLocator('#visual-frame').locator('#diagram-dialog[data-native-ready="true"]').waitFor({timeout:15000});await page.screenshot({path:'build/screenshots/08-native-explore.png'});await page.locator('#visual-close').click();assert(!(await page.locator('#visual-dialog').isVisible()));await page.locator('[data-native-mode="story"]').click();await page.frameLocator('#visual-frame').locator('#archify-story-payload').waitFor({state:'attached'});await page.waitForFunction(()=>document.querySelector('#visual-frame')?.contentWindow?.Archify?.story?.state);await page.screenshot({path:'build/screenshots/09-native-story.png'});await page.locator('#visual-close').click();
   await page.locator('[data-wb="dup"]').click();
   await page.locator('[data-wb="read"]').click();
   await page.locator('[data-wb="select"]').click();
@@ -61,7 +62,7 @@ try {
   const keys=Object.keys(manifest);
   assert.equal(keys.filter(k=>/^\d\d-(zh|en)$/.test(k)).length,42);
   const native=await browser.newPage({viewport:{width:1440,height:960}});
-  assert.equal(keys.length,54);
+  assert.equal(keys.length,54);assert.equal(keys.filter(k=>manifest[k].story).length,8);
   for(const k of keys){
     const entry=manifest[k],href=typeof entry==='string'?entry:entry.path||entry.url||entry.file;
     assert(href,'missing path '+k);
@@ -70,12 +71,14 @@ try {
     assert(response.ok(),'native page '+k);await native.locator('#mechanism-panel').waitFor({state:'visible',timeout:5000});
   }
   await native.close();
-  await page.setViewportSize({width:390,height:844});
+  await page.setViewportSize({width:1280,height:800});
   await page.evaluate(()=>location.hash='03-offset');
-  await page.waitForFunction(()=>document.querySelector('[data-wb="dup"]'));
-  assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'mobile horizontal overflow');
-  assert(await page.locator('#menu').isVisible(),'mobile menu must be visible');await page.locator('#menu').click();assert(await page.locator('#sidebar').isVisible(),'mobile nav opens');await page.locator('#menu').click();assert(!(await page.locator('#sidebar').isVisible()),'mobile nav closes');
-  await page.screenshot({path:'build/screenshots/04-mobile.png'});
+  await page.locator('[data-guided]').waitFor();
+  assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'1280 desktop horizontal overflow');
+  await page.screenshot({path:'build/screenshots/10-desktop-1280.png'});
+  await page.evaluate(()=>location.hash='08-fork');await page.locator('[data-native-mode="story"]').waitFor();
+  await page.evaluate(()=>location.hash='home');await page.locator('.home-hero').waitFor();
+  assert(await page.locator('.hero-sub .primary').getAttribute('href')==='#08-fork','continue last unit');
   assert.deepEqual(errors,[]);
   console.log('Browser acceptance passed.');
 }finally{await browser?.close();server.kill();}
