@@ -45,6 +45,6 @@ const bundles=await Promise.all(lessons.map(c=>read('data/chapter-data/'+c.id+'.
 for(const c of lessons){const d=bundles.find(x=>x.deep.id===c.id);assert.ok(d,'chapter bundle '+c.id);assert.deepEqual(d.visuals,maps.filter(x=>x.chapter===c.id));assert.deepEqual(d.guides,Object.fromEntries(Object.entries(guides).filter(([id])=>id.startsWith(c.id+'-'))));const chapterCases=Object.fromEntries(Object.entries(cases).filter(([id])=>id.startsWith(c.id+'-')));assert.deepEqual(d.cases,chapterCases);assert.deepEqual(d.caseLabs,Object.fromEntries(Object.entries(caseLabs).filter(([id])=>id.startsWith(c.id+'-'))));}
 for(const d of deep)if(d.example)await fs.access('docs/examples/'+d.example);
 const app=await fs.readFile('docs/app.js','utf8'),html=await fs.readFile('docs/index.html','utf8');
-assert.ok(app.includes("loadJSON('./data/core.json')"));assert.ok(app.includes("chapter-data/'+id+'.json"));assert.ok(app.includes('sourceDisclosure(d.example)'));assert.ok(!app.includes("ext('./examples/'+d.example"));
+assert.ok(app.includes("loadJSON('./data/core.json')"));assert.ok(!app.includes("from './visuals.js'")&&!app.includes("from './workbench.js'"));assert.ok(app.includes("chapter-data/'+id+'.json"));assert.ok(app.includes('sourceDisclosure(d.example)'));assert.ok(!app.includes("ext('./examples/'+d.example"));
 assert.ok(html.includes('class="home-console"'));assert.ok(html.includes('class="home-hero"'));assert.ok(!html.includes('正在加载课程'));
 console.log('PASS fast core boot, lazy chapter bundles, lazy search/reference/projects, and inline source declarations');

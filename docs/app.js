@@ -1,13 +1,10 @@
 import {highlight,detectLanguage} from './syntax.js';
-import {mountDiagram,resetDiagrams,canFocus} from './visuals.js';
-import {guideTraces} from './teaching.js';
-import {mountWorkbench,workbenchKeys,clearWorkbenchSessions,snapshotModel} from './workbench.js';
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 const get=(k,f)=>{try{return JSON.parse(localStorage.getItem(k))??f}catch{return f}}, save=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch{}};
 const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let lang=get('unix.lang','zh');if(!['zh','en'].includes(lang))lang='zh';
 let complete=new Set(get('unix.v2.completed',[])), labDone=new Set(get('unix.v2.labs',[])), mastery=get('unix.v2.mastery',{}), answers=get('unix.answers',{}), expanded=new Set(get('unix.v2.expanded',[]));
-let chapters=[],units=[],deep=[],visuals=[],projectData=[],coverageData={},guides={},cases={},caseLabs={},examples={},guideAnswerKey={},searchIndex=null,currentRoute='',observer=null;const chapterCache=new Map();let searchIndexPromise=null,renderVersion=0,projectPromise=null,coveragePromise=null,referencePromise=null,guideKeyPromise=null;let drafts=get('unix.v3.drafts',{}),revealed=new Set(),guideSteps=get('unix.v3.steps',{}),guideAnswers=get('unix.v3.guideAnswers',{});
+let chapters=[],units=[],deep=[],visuals=[],projectData=[],coverageData={},guides={},cases={},caseLabs={},examples={},guideAnswerKey={},searchIndex=null,currentRoute='',observer=null;const chapterCache=new Map();let searchIndexPromise=null,renderVersion=0,projectPromise=null,coveragePromise=null,referencePromise=null,guideKeyPromise=null,runtimePromise=null;let mountDiagram=()=>{},resetDiagrams=()=>{},canFocus=()=>false,guideTraces={},mountWorkbench=()=>{},workbenchKeys=new Set(),clearWorkbenchSessions=()=>{},snapshotModel=()=>'';let drafts=get('unix.v3.drafts',{}),revealed=new Set(),guideSteps=get('unix.v3.steps',{}),guideAnswers=get('unix.v3.guideAnswers',{});
 const t=(z,e)=>lang==='zh'?z:e,tr=x=>x?.[lang]||'',ix=n=>String(n).padStart(2,'0'),route=()=>location.hash.slice(1)||'home';
 const part=[[[1,2,3,4,5,6,7],'资源与接口','Resources & interfaces'],[[8,9,10,11,12,13],'进程与并发','Processes & concurrency'],[[14,15,16,17,18,19],'I/O 与通信','I/O & communication'],[[20,21],'综合系统','Integrated systems']];
 const ext=(url,label)=>'<a href="'+esc(url)+'" target="_blank" rel="noopener noreferrer">'+esc(label||url)+' ↗</a>';
@@ -19,6 +16,7 @@ const getChapter=c=>chapters.find(x=>x.id===c),getUnit=u=>units.find(x=>x.id===u
 const chapterUnits=c=>units.filter(u=>u.chapter===c);
 const chapterRoute=r=>r.match(/^\d\d(?:-|$)/)?.[0].slice(0,2);
 const code=(text,label='shell',hint=label)=>'<div class="code-block"><div class="code-title"><span class="code-lang">'+detectLanguage(text,hint).toUpperCase()+'</span><span class="code-label">'+esc(label)+'</span><button data-copy="'+esc(text)+'">'+t('复制','Copy')+'</button></div><pre><code class="syntax" data-lang="'+detectLanguage(text,hint)+'">'+highlight(text,detectLanguage(text,hint))+'</code></pre></div>';
+async function ensureRuntime(){if(!runtimePromise)runtimePromise=Promise.all([import('./visuals.js'),import('./teaching.js'),import('./workbench.js')]).then(([v,t,w])=>{mountDiagram=v.mountDiagram;resetDiagrams=v.resetDiagrams;canFocus=v.canFocus;guideTraces=t.guideTraces;mountWorkbench=w.mountWorkbench;workbenchKeys=w.workbenchKeys;clearWorkbenchSessions=w.clearWorkbenchSessions;snapshotModel=w.snapshotModel}).catch(e=>{runtimePromise=null;throw e});return runtimePromise}
 async function loadJSON(path){const r=await fetch(path);if(!r.ok)throw Error(path+' '+r.status);return r.json()}
 async function ensureChapterData(id){
  if(chapterCache.has(id))return chapterCache.get(id);
@@ -33,7 +31,7 @@ async function ensureChapterData(id){
 async function ensureSearchIndex(){if(searchIndex)return searchIndex;if(!searchIndexPromise)searchIndexPromise=loadJSON('./data/search-index.json').then(x=>(searchIndex=x)).catch(e=>{searchIndexPromise=null;throw e});return searchIndexPromise}
 async function ensureRouteData(r){
  const u=getUnit(r),c=u?getChapter(u.chapter):getChapter(r);
- if(c)await ensureChapterData(c.id);
+ if(c){const jobs=[ensureChapterData(c.id)];if(u)jobs.push(ensureRuntime());await Promise.all(jobs)}
  if(r==='projects'&&!projectData.length){if(!projectPromise)projectPromise=loadJSON('./data/projects.json').then(x=>(projectData=x)).catch(e=>{projectPromise=null;throw e});await projectPromise}
  if(r==='coverage'&&!coverageData.sections){if(!coveragePromise)coveragePromise=loadJSON('./data/coverage.json').then(x=>(coverageData=x)).catch(e=>{coveragePromise=null;throw e});await coveragePromise}
  if(r==='reference'&&deep.length!==chapters.length){if(!referencePromise)referencePromise=loadJSON('./deep-dives.json').then(x=>(deep=x)).catch(e=>{referencePromise=null;throw e});await referencePromise}
