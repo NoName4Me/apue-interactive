@@ -11,9 +11,9 @@ try {
   browser=await chromium.launch({channel:'chrome',args:['--no-sandbox']});
   const page=await browser.newPage({viewport:{width:1440,height:960}});
   const errors=[];
-  page.on('pageerror',e=>errors.push(e.message));
+  page.on('pageerror',e=>{errors.push(e.message);console.error('PAGEERROR',e.stack)});page.on('console',m=>{if(m.type()==='error')console.error('BROWSER',m.text())});page.on('response',r=>{if(r.status()>=400)console.error('HTTP',r.status(),r.url())});
   await page.goto(base);
-  await page.locator('#main h1').waitFor();
+  await page.locator('#main h1').waitFor({timeout:10000}).catch(async e=>{console.error('MAIN',await page.locator('#main').innerText());throw e});
   await mkdir('build/screenshots',{recursive:true});
   await page.screenshot({path:'build/screenshots/01-home.png'});
   const units=(await Promise.all(['01-07','08-14','15-21'].map(x=>readFile('docs/data/units-'+x+'.json','utf8').then(JSON.parse)))).flat();
@@ -22,7 +22,7 @@ try {
     await page.waitForFunction(t=>document.querySelector('#main h1')?.textContent.trim()===t,u.title.zh,{timeout:10000});
   }
   console.log('All '+units.length+' unit routes render');
-  await page.evaluate(()=>location.hash='03');await page.locator('[data-quiz]').first().waitFor();assert(!(await page.locator('[data-quiz] .feedback').first().innerText()).includes('dup 新建'));
+  await page.evaluate(()=>location.hash='03');await page.locator('[data-quiz]').first().waitFor();assert.equal(await page.locator('[data-quiz] .feedback').first().innerText(),'选择答案后查看解析。');
   await page.evaluate(()=>location.hash='03-offset');
   await page.waitForFunction(()=>location.hash==='#03-offset'&&document.querySelector('[data-wb="dup"]'));
   await page.locator('[data-step="1"]').click();assert(await page.locator('#guide-body').innerText().then(s=>s.includes('dup')));await page.locator('[data-guide-quiz] input').nth(2).check();assert(await page.locator('[data-guide-quiz] .feedback').innerText().then(s=>s.includes('正确')));await page.screenshot({path:'build/screenshots/02-unit-light.png'});
@@ -30,7 +30,7 @@ try {
   await page.locator('[data-wb="read"]').click();
   await page.locator('[data-wb="select"]').click();
   await page.locator('[data-wb="read"]').click();
-  assert(await page.locator('.wb-visual').innerText().then(s=>s.includes('offset 2')),'dup must share offset');
+  assert(await page.locator('#workbench-root .wb-visual').innerText().then(s=>s.includes('offset 2')),'dup must share offset');
   await page.locator('[data-reveal]').click();
   await page.locator('[data-rate="understood"]').click();
   await page.locator('#complete-unit').click();

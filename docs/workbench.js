@@ -30,6 +30,7 @@ const fdActions=[
  act('read','read(fd, 1)','read(fd, 1)',s=>{let f=selected(s),o=s.ofds[f.ofd];if(o>=6)return'read → 0 (EOF)';s.ofds[f.ofd]++;return'read('+f.id+', 1) → '+('ABCDEF'[o])},s=>!selected(s)),
  act('pread','pread(fd,1,0)','pread(fd,1,0)',s=>'pread → A; offset unchanged',s=>!selected(s)),
  act('seek','lseek(fd, 0)','lseek(fd, 0)',s=>{s.ofds[selected(s).ofd]=0;return'offset → 0'},s=>!selected(s)),
+ act('seek4','lseek(fd, 4)','lseek(fd, 4)',s=>{s.ofds[selected(s).ofd]=4;return'offset → 4'},s=>!selected(s)),
  act('close','close(fd)','close(fd)',s=>{let f=selected(s);s.fds=s.fds.filter(x=>x.id!==f.id);if(!s.fds.some(x=>x.ofd===f.ofd))delete s.ofds[f.ofd];s.selected=s.fds[0]?.id??-1;return'close('+f.id+')'},s=>!selected(s)),
  act('unlink','unlink(name)','unlink(name)',s=>{s.linked=false;return'unlink → 0; '+(s.fds.length?'open refs survive':'no open refs')},s=>!s.linked)
 ];
