@@ -26,6 +26,7 @@ jobs:
           node scripts/check.mjs
           sh scripts/check-examples.sh
           python3 scripts/check-projects.py
+          python3 scripts/check-guides.py
       - name: Checkout Archify (pinned)
         uses: actions/checkout@v4
         with:

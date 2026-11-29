@@ -1,0 +1,2427 @@
+{
+  "01-layers": {
+    "problem": {
+      "zh": "为什么一行 printf 执行完，另一个进程却看不到内容？",
+      "en": "Why might another process not see output after a printf call?"
+    },
+    "steps": [
+      {
+        "title": {
+          "zh": "先区分调用边界",
+          "en": "Separate call boundaries"
+        },
+        "text": {
+          "zh": "应用调用 libc 函数时，处理器仍在用户态。函数可以直接操作应用地址空间。先用一个纯用户态操作作为对照；它不需要内核为每个字符提供服务。",
+          "en": "When an application calls libc it remains in userspace. A library can manipulate memory directly. Use a pure userspace operation as a contrast; the kernel need not service each character."
+        },
+        "code": "size_t n = strlen(\"hello\");",
+        "observation": {
+          "zh": "n 为 5；此操作本身不需要文件 I/O。",
+          "en": "n is 5; no file I/O is required."
+        }
+      },
+      {
+        "title": {
+          "zh": "观察缓冲的存在",
+          "en": "Observe buffering"
+        },
+        "text": {
+          "zh": "对普通文件使用全缓冲 FILE。printf/fputs 的成功表示 libc 接受字符，不等于内核看到这些字节。用 stat 对文件大小进行观察，区分库的逻辑状态和文件状态。",
+          "en": "Use a fully buffered FILE for a regular file. Successful printf/fputs means libc accepted characters, not that the kernel sees them. Observe file size using stat to distinguish logical stream state from file state."
+        },
+        "code": "setvbuf(fp, NULL, _IOFBF, 4096);\nfputs(\"hello\", fp);",
+        "observation": {
+          "zh": "刷新前文件大小仍可为 0；这是本实验选择的缓冲路径。",
+          "en": "Before flushing, size can remain zero; this lab selects that buffering path."
+        }
+      },
+      {
+        "title": {
+          "zh": "把数据交给内核",
+          "en": "Pass bytes to the kernel"
+        },
+        "text": {
+          "zh": "fflush 将输出缓冲交给底层写入接口。write 是文件描述符级接口；成功意味着相应操作接受了字节，不承诺掉电后的持久性。用 Linux strace 可以观察 fwrite/fflush 何时出现 write。",
+          "en": "fflush sends output through underlying writes. write is descriptor-level I/O; success says bytes were accepted, not that they survive power loss. Linux strace can show when writes occur."
+        },
+        "code": "if (fflush(fp) == EOF) { /* handle error */ }",
+        "observation": {
+          "zh": "文件逻辑长度变成 5。",
+          "en": "The logical file size becomes 5."
+        }
+      },
+      {
+        "title": {
+          "zh": "将可见性与持久性分开",
+          "en": "Separate visibility from durability"
+        },
+        "text": {
+          "zh": "其他进程现在可能通过文件读到数据，但内核可能尚未同步存储。fsync 的契约及目录更新属于第三层保证。调试时先确定故障在哪一层，再决定刷新、同步还是修复协议。",
+          "en": "Other processes may now read data, though storage may not be synchronized. fsync and directory updates add a distinct guarantee. Identify the failing layer before choosing flush, sync or protocol repair."
+        },
+        "code": "if (fsync(fileno(fp)) == -1) { /* handle error */ }",
+        "observation": {
+          "zh": "检查同步返回值；不要把 printf 的返回值当成提交确认。",
+          "en": "Check sync result; printf is not commit acknowledgement."
+        }
+      }
+    ],
+    "quiz": {
+      "question": {
+        "zh": "日志重定向到文件后迟迟不出现，哪个排查顺序最合理？",
+        "en": "Redirected logs arrive late. What should you inspect first?"
+      },
+      "options": [
+        {
+          "zh": "检查 FILE 缓冲和实际 write，再分析同步需求",
+          "en": "Inspect FILE buffer and actual writes, then durability"
+        },
+        {
+          "zh": "每行 printf 后直接调用 sleep",
+          "en": "Sleep after every printf"
+        },
+        {
+          "zh": "只检查物理磁盘故障",
+          "en": "Inspect only physical disk faults"
+        }
+      ],
+      "answer": 0,
+      "explanations": [
+        {
+          "zh": "正确：定位延迟发生的边界。",
+          "en": "Correct: locate the boundary causing delay."
+        },
+        {
+          "zh": "sleep 不保证刷新。",
+          "en": "sleep does not guarantee flushing."
+        },
+        {
+          "zh": "数据可能尚未进入内核。",
+          "en": "Bytes may not have reached the kernel."
+        }
+      ]
+    },
+    "lab": "python3 - <<'PY'\nimport os\nwith open('demo','wb',buffering=4096) as f:\n f.write(b'hello'); print('before',os.stat('demo').st_size)\n f.flush(); print('after',os.stat('demo').st_size)\n os.fsync(f.fileno())\nPY",
+    "expected": {
+      "zh": "before 0；after 5。此 Python 缓冲实验对应 libc 缓冲概念，不是 libc 实现的测量。",
+      "en": "before 0; after 5. Python buffering illustrates the concept, not a measurement of libc internals."
+    },
+    "variation": {
+      "zh": "将 buffering 改为 0，重新预测 before；解释为何这仍不等于持久化。",
+      "en": "Set buffering=0 and predict before; explain why this still is not durability."
+    },
+    "actions": []
+  },
+  "02-limits": {
+    "problem": {
+      "zh": "你正在编写遍历任意挂载点的索引器，不能假设所有路径限制相同。",
+      "en": "You are building an indexer over arbitrary mounts; path limits need not match."
+    },
+    "steps": [
+      {
+        "title": {
+          "zh": "确定查询作用域",
+          "en": "Determine query scope"
+        },
+        "text": {
+          "zh": "C 的类型宽度是编译/ABI 层约束。POSIX 最小保证是可移植基线，不是主机实际值。fd 上限属于进程，目录项名称长度属于目标文件系统。",
+          "en": "C type widths are compiler/ABI constraints. POSIX minima are portable baselines, not actual host values. fd limits are process-scoped; entry-name limits depend on the target filesystem."
+        },
+        "code": "long n = sysconf(_SC_OPEN_MAX);",
+        "observation": {
+          "zh": "得到当前查询值或 -1。",
+          "en": "Receive a value or -1."
+        }
+      },
+      {
+        "title": {
+          "zh": "正确解释 -1",
+          "en": "Interpret -1 correctly"
+        },
+        "text": {
+          "zh": "sysconf 与 pathconf 的 -1 可能是错误也可能表示无确定限制。调用前清 errno，返回后立即检查。未确定限制时采取应用有界增长，不能一次分配无限缓冲。",
+          "en": "sysconf/pathconf may return -1 for error or indeterminate limit. Clear errno before calling and inspect it immediately. Use bounded application growth rather than infinite allocation."
+        },
+        "code": "errno = 0;\nlong n = pathconf(\".\", _PC_NAME_MAX);\nif (n == -1 && errno != 0) perror(\"pathconf\");",
+        "observation": {
+          "zh": "查询与错误分类应分开。",
+          "en": "Separate query from error classification."
+        }
+      },
+      {
+        "title": {
+          "zh": "让运行时能力决定策略",
+          "en": "Let runtime capability select policy"
+        },
+        "text": {
+          "zh": "同一程序可能运行在容器、挂载点或不同 UNIX 上。运行期探测不能被仅按 OS 名称的分支代替。对路径使用相对目录 fd 的 fpathconf，避免 cwd 变化导致查询错误对象。",
+          "en": "A program may run under containers, mounts or distinct UNIX systems. Runtime probes beat OS-name assumptions. Use fpathconf on an actual directory fd rather than querying a changing cwd."
+        },
+        "code": "long limit = fpathconf(dirfd, _PC_NAME_MAX);",
+        "observation": {
+          "zh": "限制来自被引用目录，而非进程 cwd。",
+          "en": "The limit refers to the directory, not the process cwd."
+        }
+      }
+    ],
+    "quiz": {
+      "question": {
+        "zh": "pathconf 返回 -1，errno 为 0，应如何处理？",
+        "en": "pathconf returns -1 with errno 0. What now?"
+      },
+      "options": [
+        {
+          "zh": "立即报 EINVAL",
+          "en": "Report EINVAL"
+        },
+        {
+          "zh": "按无确定上限处理，使用有界动态策略",
+          "en": "Use a bounded dynamic strategy"
+        },
+        {
+          "zh": "分配 SIZE_MAX 字节",
+          "en": "Allocate SIZE_MAX bytes"
+        }
+      ],
+      "answer": 1,
+      "explanations": [
+        {
+          "zh": "没有证据表明调用失败。",
+          "en": "There is no evidence of failure."
+        },
+        {
+          "zh": "正确：区分不可确定与失败。",
+          "en": "Correct: distinguish indeterminate from error."
+        },
+        {
+          "zh": "不可确定不等于无限资源。",
+          "en": "Indeterminate does not mean unlimited resources."
+        }
+      ]
+    },
+    "lab": "python3 - <<'PY'\nimport os\nfor path in ['.','/tmp']:\n print(path,os.pathconf(path,'PC_NAME_MAX'))\nprint('OPEN_MAX',os.sysconf('SC_OPEN_MAX'))\nPY",
+    "expected": {
+      "zh": "输出为当前平台真实限制，两个路径可能相同。",
+      "en": "Outputs actual platform limits; paths may agree."
+    },
+    "variation": {
+      "zh": "换成另一挂载点；解释为什么不应该把第一次结果缓存成全局常量。",
+      "en": "Try a different mount; explain why the first value is not a universal constant."
+    },
+    "actions": []
+  },
+  "03-offset": {
+    "problem": {
+      "zh": "两个描述符指向同一个文件，为什么读出的字节不是相同的？",
+      "en": "Why do two descriptors for the same file not necessarily read the same byte?"
+    },
+    "steps": [
+      {
+        "title": {
+          "zh": "独立 open 建立两份状态",
+          "en": "Independent open creates two states"
+        },
+        "text": {
+          "zh": "先把文件名、文件对象和打开状态分开。open 查找名字并建立新 OFD，返回当前进程表中的一个整数。第二次 open 同一个名字，通常得到另一个 OFD。两个 OFD 可以引用同一个 inode，而 offset 各自从 0 开始。",
+          "en": "Separate name, file object and open state. open resolves a name, creates an OFD and returns an integer in the process table. A second independent open usually creates another OFD. Both can reference one inode but their offsets start independently."
+        },
+        "code": "int a = open(\"demo\", O_RDONLY);\nint b = open(\"demo\", O_RDONLY);",
+        "observation": {
+          "zh": "read(a,1) 与 read(b,1) 都读取 A。",
+          "en": "read(a,1) and read(b,1) both read A."
+        }
+      },
+      {
+        "title": {
+          "zh": "dup 增加引用，不创建 OFD",
+          "en": "dup adds a reference, not an OFD"
+        },
+        "text": {
+          "zh": "dup(a) 分配新 fd 表槽，仍引用 a 的 OFD。读取的字节数推进共享 offset；因此第二次 read 不是从头开始。这是文件共享模型，而不是描述符编号的偶然现象。",
+          "en": "dup(a) allocates a new descriptor slot referencing a's OFD. A successful read advances its shared offset, so the second read is not from the beginning. This follows the resource model, not incidental descriptor numbers."
+        },
+        "code": "int b = dup(a);\nread(a, &x, 1);\nread(b, &y, 1);",
+        "observation": {
+          "zh": "x=A，y=B，共享 offset=2。",
+          "en": "x=A, y=B, shared offset=2."
+        }
+      },
+      {
+        "title": {
+          "zh": "改变位置与显式位置 I/O",
+          "en": "Position changes versus positional I/O"
+        },
+        "text": {
+          "zh": "lseek 更新的是 OFD 的位置；对任何共享 fd 都可见。pread 指定读取位置，不改变 OFD 的当前位置，适合不希望共享游标竞争的代码。独立 open 的位置仍不受影响。",
+          "en": "lseek changes the OFD position, visible through all references. pread specifies an explicit position without moving the OFD cursor, useful to avoid shared-cursor races. Independently opened offsets remain unchanged."
+        },
+        "code": "lseek(b, 4, SEEK_SET);\npread(a, &x, 1, 0);\nread(a, &y, 1);",
+        "observation": {
+          "zh": "x=A，y=E，共享 offset=5。",
+          "en": "x=A, y=E, shared offset=5."
+        }
+      },
+      {
+        "title": {
+          "zh": "关闭引用与删除名字",
+          "en": "Close references and remove names"
+        },
+        "text": {
+          "zh": "close(a) 释放 fd a；b 仍可用。unlink 移除名字而非强制关闭所有打开引用。只有底层对象没有剩余链接和必要引用时才可回收。这个机制解释了日志文件被删除后磁盘空间仍占用。",
+          "en": "close(a) releases descriptor a; b still works. unlink removes the name, not all open references. Reclaim the object only once links and relevant references disappear. This explains disk usage from deleted open log files."
+        },
+        "code": "close(a);\nunlink(\"demo\");\nread(b, &x, 1);",
+        "observation": {
+          "zh": "b 仍读取 F；重新 open 名字则失败。",
+          "en": "b can read F; reopening the name fails."
+        }
+      }
+    ],
+    "quiz": {
+      "question": {
+        "zh": "a 与 b=dup(a)，c 是独立 open。lseek(b,2)，pread(a,1,0)，随后 read(a,1) 和 read(c,1) 得到什么？",
+        "en": "a and b=dup(a), c independently opened. lseek(b,2), pread(a,1,0), then read(a,1) and read(c,1)?"
+      },
+      "options": [
+        {
+          "zh": "A、A",
+          "en": "A, A"
+        },
+        {
+          "zh": "C、C",
+          "en": "C, C"
+        },
+        {
+          "zh": "C、A",
+          "en": "C, A"
+        },
+        {
+          "zh": "D、A",
+          "en": "D, A"
+        }
+      ],
+      "answer": 2,
+      "explanations": [
+        {
+          "zh": "pread 不会把共享偏移改回 0。",
+          "en": "pread does not reset the shared offset."
+        },
+        {
+          "zh": "独立 c 不共享偏移。",
+          "en": "Independent c does not share offset."
+        },
+        {
+          "zh": "正确：a/b 偏移 2，c 偏移 0。",
+          "en": "Correct: a/b offset 2, c offset 0."
+        },
+        {
+          "zh": "pread 不推进当前位置。",
+          "en": "pread does not advance current offset."
+        }
+      ]
+    },
+    "lab": "python3 - <<'PY'\nimport os\nopen('demo','wb').write(b'ABCDEF')\na=os.open('demo',os.O_RDONLY); b=os.dup(a); c=os.open('demo',os.O_RDONLY)\nprint(os.read(a,1),os.read(b,1),os.read(c,1))\nos.lseek(b,4,0); print(os.pread(a,1,0),os.read(a,1)); os.close(a)\nos.unlink('demo'); print(os.read(b,1)); os.close(b); os.close(c)\nPY",
+    "expected": {
+      "zh": "b'A' b'B' b'A'；b'A' b'E'；b'F'。",
+      "en": "b'A' b'B' b'A'; b'A' b'E'; b'F'."
+    },
+    "variation": {
+      "zh": "将 b=os.dup(a) 改成独立 open，逐行预测并验证变化。",
+      "en": "Replace b=os.dup(a) with independent open; predict each line."
+    },
+    "actions": [
+      "open",
+      "dup",
+      "read",
+      "seek",
+      "pread",
+      "close",
+      "unlink"
+    ]
+  },
+  "04-links": {
+    "problem": {
+      "zh": "服务正在写日志，删除日志路径后，磁盘空间为什么还没有释放？",
+      "en": "A running service writes a log. Why does deleting its pathname not release space?"
+    },
+    "steps": [
+      {
+        "title": {
+          "zh": "名字只是查找入口",
+          "en": "Names are lookup entries"
+        },
+        "text": {
+          "zh": "目录项将名字关联到文件对象。硬链接创建另一个入口，两个路径 stat 的 st_dev/st_ino 相同。文件内容与目录项不是一对一。",
+          "en": "Directory entries map names to objects. A hard link adds an entry, and stat shows the same st_dev/st_ino for both. Content is not one-to-one with names."
+        },
+        "code": "link(\"demo\", \"alias\");",
+        "observation": {
+          "zh": "链接计数增加；对象身份不变。",
+          "en": "Link count increases; identity remains."
+        }
+      },
+      {
+        "title": {
+          "zh": "打开引用固定对象",
+          "en": "An open reference pins an object"
+        },
+        "text": {
+          "zh": "open 成功后，fd 引用 OFD 及底层对象。修改目录项不重新解析已经打开的 fd。fstat 查询实际对象，而不是当前名字指向的新对象。",
+          "en": "After open, fd references an OFD and object. Directory changes do not re-resolve existing descriptors. fstat inspects the actual object, not the latest name target."
+        },
+        "code": "int fd = open(\"demo\", O_RDONLY);\nunlink(\"demo\");",
+        "observation": {
+          "zh": "alias 和 fd 均仍访问原对象。",
+          "en": "alias and fd still access the original object."
+        }
+      },
+      {
+        "title": {
+          "zh": "最后名字删除不是最后引用",
+          "en": "Last name is not last reference"
+        },
+        "text": {
+          "zh": "再 unlink alias，名字查找失败，但 fd 仍有效，st_nlink 可能为 0。关闭最后引用后对象才有资格回收。符号链接只存路径，原名字删除时可成为悬空链接。",
+          "en": "Unlink alias too: name lookup fails, but fd works and st_nlink can be zero. Reclamation becomes possible after the last reference closes. A symlink holds a path and may dangle."
+        },
+        "code": "unlink(\"alias\");\nfstat(fd, &st);",
+        "observation": {
+          "zh": "链接数 0；仍可读取原内容。",
+          "en": "Link count zero; original bytes remain readable."
+        }
+      },
+      {
+        "title": {
+          "zh": "工程应用：轮转与原子发布",
+          "en": "Engineering: rotation and atomic publication"
+        },
+        "text": {
+          "zh": "服务可打开新日志后关闭旧 fd，实现轮转；rename 替换名字时，已打开旧对象的读者仍可读旧版本。不要误把名字原子替换当作持久性，需配合文件和目录同步。",
+          "en": "A service can reopen logs and close old fds for rotation. rename replaces a name while existing readers can retain the old object. Atomic name replacement is not durability; combine with file/directory sync."
+        },
+        "code": "close(fd);",
+        "observation": {
+          "zh": "最后引用释放；回收时机受实现影响。",
+          "en": "Last reference released; reclamation timing varies."
+        }
+      }
+    ],
+    "quiz": {
+      "question": {
+        "zh": "进程持有 old fd；另一进程 rename 新文件覆盖旧路径。old fd 的 read 读取哪个对象？",
+        "en": "One process holds an old fd; another renames a new file over its path. What does old fd read?"
+      },
+      "options": [
+        {
+          "zh": "新文件",
+          "en": "New file"
+        },
+        {
+          "zh": "原对象",
+          "en": "Original object"
+        },
+        {
+          "zh": "必然 EBADF",
+          "en": "Always EBADF"
+        }
+      ],
+      "answer": 1,
+      "explanations": [
+        {
+          "zh": "已有 fd 不重新查找路径。",
+          "en": "An existing fd does not re-resolve its name."
+        },
+        {
+          "zh": "正确：原对象仍由打开引用保持。",
+          "en": "Correct: the reference retains the old object."
+        },
+        {
+          "zh": "rename 不关闭其他进程 fd。",
+          "en": "rename does not close other descriptors."
+        }
+      ]
+    },
+    "lab": "python3 - <<'PY'\nimport os\nopen('demo','wb').write(b'old'); os.link('demo','alias'); os.symlink('demo','sym')\nf=os.open('demo',os.O_RDONLY); os.unlink('demo'); print(os.fstat(f).st_nlink,os.path.exists('sym'))\nos.unlink('alias'); print(os.fstat(f).st_nlink,os.read(f,3)); os.close(f)\nPY",
+    "expected": {
+      "zh": "1 False；0 b'old'。",
+      "en": "1 False; 0 b'old'."
+    },
+    "variation": {
+      "zh": "将删除 demo 改为用新文件 os.replace，比较路径打开结果与原 fd。",
+      "en": "Replace demo with os.replace of a new file; compare reopening the path and original fd."
+    },
+    "actions": [
+      "dup",
+      "unlink",
+      "read",
+      "close"
+    ]
+  },
+  "05-buffer": {
+    "problem": {
+      "zh": "同一程序在终端实时输出，重定向到文件后却成批出现。",
+      "en": "A program prints live to a terminal but in bursts to a file."
+    },
+    "steps": [
+      {
+        "title": {
+          "zh": "缓冲目标：降低调用频率",
+          "en": "Buffering reduces call frequency"
+        },
+        "text": {
+          "zh": "stdio 的 FILE 持有用户态缓冲与状态。输出一个字符不必立即 syscall；批量输出能减少进入内核的成本。缓冲策略在第一次 I/O 前设置。",
+          "en": "FILE holds userspace buffers and state. Writing one character need not issue a syscall; batching reduces kernel-entry cost. Configure buffering before first I/O."
+        },
+        "code": "setvbuf(stdout, NULL, _IOLBF, 0);",
+        "observation": {
+          "zh": "行缓冲通常遇换行时刷新。",
+          "en": "Line buffering typically flushes on newline."
+        }
+      },
+      {
+        "title": {
+          "zh": "不同目标，不同默认行为",
+          "en": "Different destinations, different defaults"
+        },
+        "text": {
+          "zh": "连接交互终端的 stdout 通常行缓冲，重定向到普通文件通常全缓冲，stderr 不应全缓冲。判断程序是否连接终端用 isatty，不能假设默认策略完全一致。",
+          "en": "Interactive stdout is often line buffered, redirected regular-file stdout fully buffered; stderr is not fully buffered. Use isatty rather than assume all defaults."
+        },
+        "code": "printf(\"progress\");\nfflush(stdout);",
+        "observation": {
+          "zh": "显式刷新进度，不依赖换行。",
+          "en": "Explicitly flush progress; don't rely on newline."
+        }
+      },
+      {
+        "title": {
+          "zh": "fork 复制待刷新缓冲",
+          "en": "fork copies pending buffers"
+        },
+        "text": {
+          "zh": "fork 时内存逻辑复制，包括用户态 FILE 缓冲。如果父子都 exit，同一个待刷新字符串可能被写两次。先刷新，或在失败子分支使用 _exit，避免重复运行父进程清理逻辑。",
+          "en": "fork logically copies memory including FILE buffers. If both exit, the same pending string may be written twice. Flush first or use _exit in the child failure path to avoid running parent cleanup."
+        },
+        "code": "printf(\"X\");\npid_t p = fork();\nif (p == 0) _exit(0);",
+        "observation": {
+          "zh": "子进程不刷新继承的缓冲。",
+          "en": "The child does not flush inherited buffers."
+        }
+      },
+      {
+        "title": {
+          "zh": "区分 fflush 和 fsync",
+          "en": "Distinguish fflush and fsync"
+        },
+        "text": {
+          "zh": "fflush 处理用户态缓冲，fsync 处理底层文件同步。持久提交通常要先 fflush 检查错误，再 fsync(fileno(fp)) 检查错误。fclose 也是可失败的输出操作。",
+          "en": "fflush handles userspace buffers; fsync synchronizes the underlying file. Durable commit generally needs checked fflush then checked fsync(fileno(fp)). fclose can also fail on output."
+        },
+        "code": "if (fflush(fp) == 0 && fsync(fileno(fp)) == 0) { /* confirmed per contract */ }",
+        "observation": {
+          "zh": "不能忽略 fclose/fflush 的失败。",
+          "en": "Do not ignore fclose/fflush errors."
+        }
+      }
+    ],
+    "quiz": {
+      "question": {
+        "zh": "fork 前 stdout 有未刷新 X，父子都 exit。输出两个 X 的根因？",
+        "en": "stdout has unflushed X before fork, both exit. Why two X characters?"
+      },
+      "options": [
+        {
+          "zh": "内核复制已经写出的文件内容",
+          "en": "Kernel duplicates written file content"
+        },
+        {
+          "zh": "两个进程各自刷新复制的用户态缓冲",
+          "en": "Both flush copied userspace buffers"
+        },
+        {
+          "zh": "dup 创建了两个独立 inode",
+          "en": "dup creates two inodes"
+        }
+      ],
+      "answer": 1,
+      "explanations": [
+        {
+          "zh": "已经写入的内容不因 fork 重复。",
+          "en": "Previously written bytes are not duplicated by fork."
+        },
+        {
+          "zh": "正确。",
+          "en": "Correct."
+        },
+        {
+          "zh": "与 inode 分配无关。",
+          "en": "Unrelated to inode allocation."
+        }
+      ]
+    },
+    "lab": "cat > buffer.c <<'EOF'\n#include <stdio.h>\n#include <unistd.h>\n#include <sys/wait.h>\nint main(void){setvbuf(stdout,NULL,_IOFBF,4096);printf(\"X\");pid_t p=fork();if(p<0)return 1;if(p>0&&waitpid(p,NULL,0)<0)return 1;return 0;}\nEOF\ncc -std=c11 -Wall -Wextra buffer.c -o buffer\n./buffer > result; cat result; echo",
+    "expected": {
+      "zh": "XX。",
+      "en": "XX."
+    },
+    "variation": {
+      "zh": "在 fork 前加 fflush(stdout)，重新编译，预测 X 数量。",
+      "en": "Add fflush(stdout) before fork, rebuild and predict the count."
+    },
+    "actions": [
+      "printf",
+      "flush",
+      "sync"
+    ]
+  },
+  "06-calendar": {
+    "problem": {
+      "zh": "定时任务必须在本地日期执行，但请求超时不应受校时影响。",
+      "en": "A scheduled job follows local dates, but request timeouts must survive clock changes."
+    },
+    "steps": [
+      {
+        "title": {
+          "zh": "一个时间点，多种日历表示",
+          "en": "One instant, multiple calendars"
+        },
+        "text": {
+          "zh": "time_t 表达时间点；gmtime/localtime 将其转成 UTC 或本地字段。时区不改变时间点，改变展示的日期、小时及 UTC 偏移。保存时间点和业务时区，而非单独的墙钟文本。",
+          "en": "time_t represents an instant; gmtime/localtime produce UTC or local fields. A zone changes display and offset, not the instant. Store the instant and business zone, not a bare local string."
+        },
+        "code": "struct tm tm;\nlocaltime_r(&instant, &tm);",
+        "observation": {
+          "zh": "同一时间点在不同时区可属于不同日期。",
+          "en": "One instant may fall on different dates."
+        }
+      },
+      {
+        "title": {
+          "zh": "日历转换并非一一映射",
+          "en": "Calendar conversion is not bijective"
+        },
+        "text": {
+          "zh": "DST 回拨时某些本地时间出现两次；前拨时某些时间不存在。mktime 会按本地规则解释/归一化，调用方必须明确定义重叠和缺失的业务行为。",
+          "en": "DST fallback repeats some local times; spring-forward skips others. mktime interprets/normalizes according to local rules; applications need an explicit ambiguity policy."
+        },
+        "code": "time_t t = mktime(&local);",
+        "observation": {
+          "zh": "检查转换结果与重新格式化的字段。",
+          "en": "Check conversion result and round-tripped fields."
+        }
+      },
+      {
+        "title": {
+          "zh": "超时使用单调钟",
+          "en": "Use monotonic time for deadlines"
+        },
+        "text": {
+          "zh": "墙钟可被 NTP 或管理员调整。持续时间、请求 deadline 和 retry budget 使用 CLOCK_MONOTONIC，计算绝对截止时间并在每次中断后重新求剩余量。CPU 时间用于成本而非用户等待。",
+          "en": "Wall time may be adjusted. Use CLOCK_MONOTONIC for durations, deadlines and retry budgets, recomputing remaining time after interruption. CPU time measures work, not elapsed waiting."
+        },
+        "code": "clock_gettime(CLOCK_MONOTONIC, &start);",
+        "observation": {
+          "zh": "一次时钟跳变不应重置请求预算。",
+          "en": "A wall-clock jump should not reset the request budget."
+        }
+      }
+    ],
+    "quiz": {
+      "question": {
+        "zh": "重试循环每次被信号打断后重新等待 5 秒，哪里错了？",
+        "en": "A retry loop restarts a five-second wait after each signal. What's wrong?"
+      },
+      "options": [
+        {
+          "zh": "可能延长总等待，应该保留绝对截止时间",
+          "en": "It can extend total wait; keep an absolute deadline"
+        },
+        {
+          "zh": "应改用 CPU 时间",
+          "en": "Use CPU time instead"
+        },
+        {
+          "zh": "应忽略所有信号",
+          "en": "Ignore every signal"
+        }
+      ],
+      "answer": 0,
+      "explanations": [
+        {
+          "zh": "正确。",
+          "en": "Correct."
+        },
+        {
+          "zh": "阻塞不消耗相同 CPU 时间。",
+          "en": "Blocking does not consume equivalent CPU time."
+        },
+        {
+          "zh": "信号可能是正常关闭通知。",
+          "en": "Signals may be legitimate shutdown notifications."
+        }
+      ]
+    },
+    "lab": "python3 - <<'PY'\nfrom datetime import datetime,timezone\nfrom zoneinfo import ZoneInfo\nimport time\nx=datetime(2024,11,3,5,30,tzinfo=timezone.utc)\nfor h in [x,x.replace(hour=6)]: print(h.astimezone(ZoneInfo('America/New_York')).isoformat())\na=time.monotonic(); c=time.process_time(); time.sleep(.1); print(time.monotonic()-a,time.process_time()-c)\nPY",
+    "expected": {
+      "zh": "两个 01:30 的 UTC 偏移分别 -04:00、-05:00；elapsed 约0.1s，CPU 明显较少。",
+      "en": "Two 01:30 values have offsets -04:00 and -05:00; elapsed about 0.1s, CPU much lower."
+    },
+    "variation": {
+      "zh": "更换 Asia/Shanghai 时区，比较转换；不要修改系统时间。",
+      "en": "Try Asia/Shanghai; compare conversion without changing system time."
+    },
+    "actions": []
+  },
+  "07-memory": {
+    "problem": {
+      "zh": "动态数组扩容时，如何保证分配失败不丢失旧数据？",
+      "en": "How do you grow a dynamic array without losing old data on allocation failure?"
+    },
+    "steps": [
+      {
+        "title": {
+          "zh": "明确对象寿命",
+          "en": "Specify object lifetime"
+        },
+        "text": {
+          "zh": "自动变量属于栈帧的逻辑生命周期；堆对象持续到 free，静态对象持续整个进程。把指针传到其他线程或返回给调用者前先确定对象所有权。",
+          "en": "Automatic objects live with their stack frame; heap objects until free, static objects for the process. Decide ownership before handing pointers to peers or callers."
+        },
+        "code": "int *a = malloc(4 * sizeof *a);",
+        "observation": {
+          "zh": "成功时得到至少四个 int 的存储；内容未初始化。",
+          "en": "On success storage fits four ints; contents are uninitialized."
+        }
+      },
+      {
+        "title": {
+          "zh": "扩容可能移动对象",
+          "en": "Growth may move the object"
+        },
+        "text": {
+          "zh": "realloc 非零大小成功可原地扩展或移动，旧指针不再有效；失败保留原块。如果直接覆盖唯一指针，失败会导致无法 free。容量乘法也要先检查溢出。",
+          "en": "Nonzero realloc may resize in place or move the allocation; the old pointer becomes invalid on success. Failure retains it. Overwriting the only pointer leaks on failure. Check size multiplication first."
+        },
+        "code": "if (n > SIZE_MAX / sizeof *a) { /* reject */ }\nint *tmp = realloc(a, n * sizeof *a);\nif (tmp) a = tmp;",
+        "observation": {
+          "zh": "失败时 a 仍指向原块。",
+          "en": "On failure a still references the original block."
+        }
+      },
+      {
+        "title": {
+          "zh": "区分虚拟与驻留内存",
+          "en": "Virtual versus resident memory"
+        },
+        "text": {
+          "zh": "malloc 常从分配器已有区域取块，不必每次向内核申请。大映射可能按需分配物理页；虚拟地址范围增长不必同步增加 RSS。使用工具观察，并对比实际触页前后的差异。",
+          "en": "malloc often uses allocator-managed arenas without a syscall each time. Large mappings may allocate physical pages on demand; virtual growth need not match RSS. Compare before and after touching pages."
+        },
+        "code": "for (size_t i = 0; i < size; i += page) p[i] = 1;",
+        "observation": {
+          "zh": "触页更可能使物理页驻留。",
+          "en": "Touching pages is more likely to create residency."
+        }
+      },
+      {
+        "title": {
+          "zh": "清理路径统一",
+          "en": "Unify cleanup"
+        },
+        "text": {
+          "zh": "资源初始化后设置明确所有者，错误分支也释放已取得资源。不要返回栈地址，不要使用 free 后的别名。ASan 检测部分运行时错误，不保证不存在未执行路径的错误。",
+          "en": "Assign ownership after initialization and release acquired resources on error. Never return stack addresses or use aliases after free. ASan catches some executed bugs, not all untested paths."
+        },
+        "code": "free(a);\na = NULL;",
+        "observation": {
+          "zh": "清空一个指针不能清空其他别名。",
+          "en": "Clearing one pointer does not clear aliases."
+        }
+      }
+    ],
+    "quiz": {
+      "question": {
+        "zh": "tmp=realloc(a,n) 返回 NULL，n>0。a 应如何处理？",
+        "en": "tmp=realloc(a,n) returns NULL, n>0. What about a?"
+      },
+      "options": [
+        {
+          "zh": "原块有效，可保留或释放",
+          "en": "Original allocation remains; retain or free"
+        },
+        {
+          "zh": "原块一定已释放",
+          "en": "Original allocation was freed"
+        },
+        {
+          "zh": "立即使用 tmp",
+          "en": "Use tmp immediately"
+        }
+      ],
+      "answer": 0,
+      "explanations": [
+        {
+          "zh": "正确。",
+          "en": "Correct."
+        },
+        {
+          "zh": "非零请求失败不释放原块。",
+          "en": "Failure of nonzero request retains original."
+        },
+        {
+          "zh": "NULL 不能解引用。",
+          "en": "NULL is not dereferenceable."
+        }
+      ]
+    },
+    "lab": "cat > alloc.c <<'EOF'\n#include <stdio.h>\n#include <stdlib.h>\nint main(void){int *p=malloc(2*sizeof *p);if(!p)return 1;p[0]=7;p[1]=9;int *q=realloc(p,4*sizeof *p);if(!q){free(p);return 1;}p=q;printf(\"%d %d\\n\",p[0],p[1]);free(p);return 0;}\nEOF\ncc -std=c11 -Wall -Wextra alloc.c -o alloc && ./alloc",
+    "expected": {
+      "zh": "7 9。扩容保留原有范围的内容。",
+      "en": "7 9. Growth preserves the original range."
+    },
+    "variation": {
+      "zh": "将扩容封装成返回错误码的函数，模拟分配失败而不是实际耗尽内存。",
+      "en": "Wrap growth in an error-returning function; simulate failure rather than exhausting memory."
+    },
+    "actions": []
+  },
+  "08-fork": {
+    "problem": {
+      "zh": "fork 后哪些资源真正独立，哪些仍共享？",
+      "en": "After fork, which resources are independent and which remain shared?"
+    },
+    "steps": [
+      {
+        "title": {
+          "zh": "一次调用，两条执行路径",
+          "en": "One call, two execution paths"
+        },
+        "text": {
+          "zh": "fork 成功在父返回子 PID，在子返回 0。两者都从调用之后继续，顺序由调度决定。失败只在原进程返回 -1。不能通过打印顺序推断契约。",
+          "en": "Successful fork returns child PID in parent and zero in child. Both continue after the call, scheduling order unspecified. Failure returns -1 only in the original process. Output order is not a contract."
+        },
+        "code": "pid_t p = fork();\nif (p < 0) { /* failure */ }\nelse if (p == 0) { /* child */ }",
+        "observation": {
+          "zh": "父子根据返回值分流。",
+          "en": "Parent and child branch by return value."
+        }
+      },
+      {
+        "title": {
+          "zh": "内存：逻辑独立",
+          "en": "Memory: logically independent"
+        },
+        "text": {
+          "zh": "fork 语义让子进程获得父地址空间的逻辑副本。现代实现常用 COW，共享只读物理页直到写入。子修改 x 不影响父；MAP_SHARED 等明确共享映射是例外。",
+          "en": "fork gives the child a logical copy of the address space. Modern implementations often use COW, sharing read-only physical pages until writes. Child changes to x do not affect parent; explicit MAP_SHARED mappings are an exception."
+        },
+        "code": "int x = 10;\nif (fork() == 0) { x = 20; _exit(0); }",
+        "observation": {
+          "zh": "父 x 仍为 10。",
+          "en": "Parent x remains 10."
+        }
+      },
+      {
+        "title": {
+          "zh": "描述符：表独立，OFD 共享",
+          "en": "Descriptors: separate tables, shared OFDs"
+        },
+        "text": {
+          "zh": "父子各自拥有 fd 表，但继承条目引用同一个 OFD。子 close 不关闭父的 fd；子 read 可推进父观察到的共享位置。对比上一节文件共享模型。",
+          "en": "Parent and child have separate fd tables, but inherited entries refer to the same OFD. Child close does not close parent fd; child read can advance the offset visible to parent. Compare the descriptor model."
+        },
+        "code": "if (p == 0) { read(fd, &c, 1); close(fd); _exit(0); }",
+        "observation": {
+          "zh": "父的 fd 仍有效，offset 已前进。",
+          "en": "Parent fd stays valid; offset has advanced."
+        }
+      },
+      {
+        "title": {
+          "zh": "显式同步和回收",
+          "en": "Explicit synchronization and reaping"
+        },
+        "text": {
+          "zh": "父不能 sleep 猜子何时完成。通过 waitpid 等待退出，或 pipe 令牌等待特定事件。成功 exec 后旧程序不再执行，子退出后需回收。多线程 fork 后到 exec 前仅使用允许的安全调用。",
+          "en": "Do not sleep to guess child completion. waitpid waits for termination, a pipe token for specific events. Successful exec replaces old code; reap after exit. After multithreaded fork use only permitted safe calls before exec."
+        },
+        "code": "while (waitpid(p, &status, 0) < 0 && errno == EINTR) {}",
+        "observation": {
+          "zh": "等待建立观察子操作结果的先后关系。",
+          "en": "Waiting establishes ordering for observation."
+        }
+      }
+    ],
+    "quiz": {
+      "question": {
+        "zh": "子修改普通变量、读继承 fd、关闭该 fd 后退出，父等待完成。哪些可观察？",
+        "en": "Child changes ordinary variable, reads inherited fd, closes it, exits. Parent waits. What can parent observe?"
+      },
+      "options": [
+        {
+          "zh": "变量改变且 fd 关闭",
+          "en": "Variable changed and fd closed"
+        },
+        {
+          "zh": "变量不变，fd 有效，偏移前进",
+          "en": "Variable unchanged, fd valid, offset advanced"
+        },
+        {
+          "zh": "所有状态完全独立",
+          "en": "All state independent"
+        }
+      ],
+      "answer": 1,
+      "explanations": [
+        {
+          "zh": "普通内存和 fd 表逻辑独立。",
+          "en": "Ordinary memory and fd tables are separate."
+        },
+        {
+          "zh": "正确。",
+          "en": "Correct."
+        },
+        {
+          "zh": "OFD 是共享引用。",
+          "en": "OFD is a shared reference."
+        }
+      ]
+    },
+    "lab": "python3 - <<'PY'\nimport os\nopen('demo','wb').write(b'ABC'); fd=os.open('demo',os.O_RDONLY); x=10\np=os.fork()\nif p==0:\n x=20; os.read(fd,1); os.close(fd); os._exit(0)\nos.waitpid(p,0); print(x,os.read(fd,1)); os.close(fd)\nPY",
+    "expected": {
+      "zh": "10 b'B'。",
+      "en": "10 b'B'."
+    },
+    "variation": {
+      "zh": "让子通过独立 open 读取，而不是使用继承 fd；预测父下一次读。",
+      "en": "Let child use an independent open rather than inherited fd; predict parent's next read."
+    },
+    "actions": []
+  },
+  "09-jobs": {
+    "problem": {
+      "zh": "Ctrl-C 为什么中断整条 pipeline，而不是只中断最后一个命令？",
+      "en": "Why does Ctrl-C interrupt a whole pipeline rather than only its last command?"
+    },
+    "steps": [
+      {
+        "title": {
+          "zh": "进程组描述作业",
+          "en": "A process group represents a job"
+        },
+        "text": {
+          "zh": "shell 创建 N 个子进程时将它们放到相同 PGID，组长 PID 通常作为组 ID。父子树与进程组不同：组成员可以有不同父进程。",
+          "en": "A shell puts N pipeline children in one PGID, usually the leader PID. Parentage and process grouping are distinct; members may have different parents."
+        },
+        "code": "setpgid(child, job_pgid);",
+        "observation": {
+          "zh": "多个进程共享 PGID。",
+          "en": "Multiple processes share PGID."
+        }
+      },
+      {
+        "title": {
+          "zh": "控制终端选择前台组",
+          "en": "Controlling terminal selects foreground group"
+        },
+        "text": {
+          "zh": "会话中的控制终端记录前台 PGID。shell 将终端交给前台作业后，行规程生成 SIGINT/SIGTSTP 等信号发给该组。后台读取控制终端可能收到 SIGTTIN。",
+          "en": "A session's controlling terminal tracks foreground PGID. Shell hands it to the job, and line discipline sends SIGINT/SIGTSTP to the group. Background terminal reads may receive SIGTTIN."
+        },
+        "code": "tcsetpgrp(tty, job_pgid);",
+        "observation": {
+          "zh": "终端输入与控制信号面向前台组。",
+          "en": "Input and control signals target foreground group."
+        }
+      },
+      {
+        "title": {
+          "zh": "等待整个组，不是第一个 PID",
+          "en": "Wait for the group, not first PID"
+        },
+        "text": {
+          "zh": "waitpid(-pgid,...,WUNTRACED|WCONTINUED) 观察作业成员的退出、停止、继续。全部退出才完成，仍存活的成员都停止才是停止状态。shell 必须保存每个成员的状态。",
+          "en": "waitpid(-pgid,...,WUNTRACED|WCONTINUED) observes member exit, stop and continue. Complete only once all exit; stopped when all surviving members stop. Track each member."
+        },
+        "code": "pid_t p = waitpid(-job_pgid, &status, WUNTRACED | WCONTINUED);",
+        "observation": {
+          "zh": "按 WIFEXITED/WIFSTOPPED 等更新成员状态。",
+          "en": "Update member state using status macros."
+        }
+      },
+      {
+        "title": {
+          "zh": "恢复终端和作业",
+          "en": "Restore terminal and job"
+        },
+        "text": {
+          "zh": "作业停止或结束后 shell 取回终端。fg 将终端再次交给作业，并向组 SIGCONT。启动阶段的 gate 可避免子进程过早尝试读终端。",
+          "en": "On stop/exit shell takes terminal back. fg hands it to the job and sends SIGCONT to group. A startup gate avoids child reads before handoff."
+        },
+        "code": "tcsetpgrp(tty, shell_pgid);\nkill(-job_pgid, SIGCONT); /* only when resuming */",
+        "observation": {
+          "zh": "不要把恢复信号误发给 shell 自己的组。",
+          "en": "Do not accidentally resume/signal the shell's group."
+        }
+      }
+    ],
+    "quiz": {
+      "question": {
+        "zh": "前台 pipeline 中 A 已退出、B 已停止、C 仍运行。作业状态？",
+        "en": "Foreground pipeline: A exited, B stopped, C running. Job state?"
+      },
+      "options": [
+        {
+          "zh": "已完成",
+          "en": "Completed"
+        },
+        {
+          "zh": "已全部停止",
+          "en": "Stopped"
+        },
+        {
+          "zh": "仍运行",
+          "en": "Still running"
+        }
+      ],
+      "answer": 2,
+      "explanations": [
+        {
+          "zh": "B/C 尚存活。",
+          "en": "B/C still live."
+        },
+        {
+          "zh": "C 未停止。",
+          "en": "C is not stopped."
+        },
+        {
+          "zh": "正确。",
+          "en": "Correct."
+        }
+      ]
+    },
+    "lab": "python3 - <<'PY'\nimport os\np=os.fork()\nif p==0:\n os.setpgid(0,0); os._exit(0 if os.getpid()==os.getpgrp() else 1)\n_,s=os.waitpid(p,0); print('group leader check',os.waitstatus_to_exitcode(s))\nPY",
+    "expected": {
+      "zh": "group leader check 0。终端移交需交互 PTY；综合 Shell 项目提供真实作业控制实验。",
+      "en": "group leader check 0. Terminal handoff requires an interactive PTY; the shell project exercises real job control."
+    },
+    "variation": {
+      "zh": "在综合 Shell 中运行 sleep 20 | cat，然后 Ctrl-Z、jobs、fg、Ctrl-C，比较成员状态。",
+      "en": "In the shell project run sleep 20 | cat, Ctrl-Z, jobs, fg, Ctrl-C; compare member states."
+    },
+    "actions": []
+  },
+  "10-masks": {
+    "problem": {
+      "zh": "检查结束标志后准备阻塞，为什么信号可能已经到达而程序永远睡眠？",
+      "en": "Why can a signal arrive after checking a flag but leave the program sleeping forever?"
+    },
+    "steps": [
+      {
+        "title": {
+          "zh": "构造错误时序",
+          "en": "Construct the failing interleaving"
+        },
+        "text": {
+          "zh": "done 初始为 0。主循环检查 done 后尚未调用 pause，SIGUSR1 到达，handler 设置 done=1 并返回。主循环已经通过条件判断，继续 pause 等待下一次信号，可能永远阻塞。",
+          "en": "done starts zero. Main checks done, then before pause SIGUSR1 arrives, handler sets done=1 and returns. Main already passed the check and enters pause waiting for another signal, potentially forever."
+        },
+        "code": "if (!done) pause();",
+        "observation": {
+          "zh": "检查和睡眠之间存在竞态窗口。",
+          "en": "A race exists between check and sleep."
+        }
+      },
+      {
+        "title": {
+          "zh": "先屏蔽再检查",
+          "en": "Block before checking"
+        },
+        "text": {
+          "zh": "先使用 sigprocmask 屏蔽目标信号并保存旧掩码。此时发送的普通信号可能挂起，尚未交付 handler。检查 done 与等待之间不再发生该 handler。",
+          "en": "Block the target signal first with sigprocmask and save the old mask. A delivered ordinary signal can remain pending, not yet invoking handler. It cannot execute that handler between check and wait."
+        },
+        "code": "sigemptyset(&set); sigaddset(&set, SIGUSR1);\nsigprocmask(SIG_BLOCK, &set, &old);",
+        "observation": {
+          "zh": "信号挂起，不必消失。",
+          "en": "Signal can remain pending rather than disappear."
+        }
+      },
+      {
+        "title": {
+          "zh": "原子替换掩码并等待",
+          "en": "Atomically replace mask and wait"
+        },
+        "text": {
+          "zh": "sigsuspend 将掩码替换成允许 SIGUSR1 的集合，同时进入等待；内核能交付已经挂起的信号，或等待未来到达。handler 返回后 sigsuspend 通常以 -1/EINTR 结束并恢复调用前掩码。",
+          "en": "sigsuspend atomically substitutes a mask allowing SIGUSR1 and waits. Kernel can deliver pending signal or wait for future delivery. On handler return sigsuspend normally returns -1/EINTR and restores the pre-call mask."
+        },
+        "code": "waitmask = old;\nsigdelset(&waitmask, SIGUSR1);\nwhile (!done) sigsuspend(&waitmask);",
+        "observation": {
+          "zh": "无论信号先挂起还是等待后到达，旧掩码都恢复。",
+          "en": "Whether pending first or delivered while waiting, the old mask is restored."
+        }
+      },
+      {
+        "title": {
+          "zh": "退出临界协议",
+          "en": "Leave the protocol"
+        },
+        "text": {
+          "zh": "循环检查谓词，不把任意 EINTR 当完成，因为其他信号也可唤醒。结束时恢复旧掩码；多线程程序使用 pthread_sigmask 并设计信号路由。handler 只执行异步信号安全操作。",
+          "en": "Loop on the predicate, because another signal can also wake the wait. Restore the saved mask at the end. Multithreaded code uses pthread_sigmask with deliberate routing. Handlers use async-signal-safe operations."
+        },
+        "code": "sigprocmask(SIG_SETMASK, &old, NULL);",
+        "observation": {
+          "zh": "恢复调用前配置。",
+          "en": "Restore caller configuration."
+        }
+      }
+    ],
+    "quiz": {
+      "question": {
+        "zh": "sigsuspend 在等待期间收到 SIGUSR1，handler 返回后当前掩码是哪一个？",
+        "en": "SIGUSR1 arrives while sigsuspend waits. Which mask is active after the handler returns?"
+      },
+      "options": [
+        {
+          "zh": "sigsuspend 临时掩码",
+          "en": "Temporary sigsuspend mask"
+        },
+        {
+          "zh": "sigsuspend 调用之前的掩码",
+          "en": "Mask immediately before sigsuspend"
+        },
+        {
+          "zh": "所有信号解除屏蔽",
+          "en": "All signals unblocked"
+        }
+      ],
+      "answer": 1,
+      "explanations": [
+        {
+          "zh": "临时掩码仅在等待期间生效。",
+          "en": "Temporary mask applies only during wait."
+        },
+        {
+          "zh": "正确：等待返回恢复原掩码。",
+          "en": "Correct: return restores prior mask."
+        },
+        {
+          "zh": "不会自动清空所有屏蔽。",
+          "en": "The mask is not automatically cleared."
+        }
+      ]
+    },
+    "lab": "cat > sig.c <<'EOF'\n#define _POSIX_C_SOURCE 200809L\n#include <signal.h>\n#include <stdio.h>\n#include <unistd.h>\nstatic volatile sig_atomic_t done;\nstatic void handler(int sig){(void)sig;done=1;}\nint main(void){sigset_t set,old,waitmask,now;struct sigaction sa={0};sa.sa_handler=handler;sigemptyset(&sa.sa_mask);if(sigaction(SIGUSR1,&sa,NULL)<0)return 1;sigemptyset(&set);sigaddset(&set,SIGUSR1);if(sigprocmask(SIG_BLOCK,&set,&old)<0)return 1;if(kill(getpid(),SIGUSR1)<0)return 1;waitmask=old;sigdelset(&waitmask,SIGUSR1);while(!done)sigsuspend(&waitmask);sigprocmask(SIG_SETMASK,NULL,&now);printf(\"done=%d blocked=%d\\n\",(int)done,sigismember(&now,SIGUSR1));sigprocmask(SIG_SETMASK,&old,NULL);return 0;}\nEOF\ncc -std=c11 -Wall -Wextra sig.c -o sig && ./sig",
+    "expected": {
+      "zh": "done=1 blocked=1。",
+      "en": "done=1 blocked=1."
+    },
+    "variation": {
+      "zh": "将 kill 移到子进程中，父 sigsuspend 等待后再收信号；用 waitpid 回收子进程。验证返回后仍 blocked=1。",
+      "en": "Move kill to a child; let parent enter sigsuspend, reap with waitpid and verify blocked=1 after return."
+    },
+    "actions": [
+      "check",
+      "send",
+      "pause",
+      "block",
+      "suspend"
+    ]
+  },
+  "11-cond": {
+    "problem": {
+      "zh": "为什么有了互斥锁，生产者消费者仍需要条件变量？",
+      "en": "Why do producer/consumer threads still need a condition variable even with a mutex?"
+    },
+    "steps": [
+      {
+        "title": {
+          "zh": "忙等与错误持锁等待",
+          "en": "Busy-waiting and wrong locked waits"
+        },
+        "text": {
+          "zh": "mutex 保护共享队列，不会等待队列变非空。消费者若持锁 while(size==0) 空转，生产者永远拿不到锁；若解锁后 sleep，则响应延迟且存在错过通知的问题。需要一种释放锁并等待状态变化的操作。",
+          "en": "A mutex protects a queue but does not wait for nonemptiness. A consumer spinning with the lock prevents producers from acquiring it; unlock and sleep adds latency and risks missed notification. We need an operation that releases the lock and waits."
+        },
+        "code": "pthread_mutex_lock(&mu);\nwhile (size == 0) { /* wrong: holds lock forever */ }",
+        "observation": {
+          "zh": "生产者无法改变 size。",
+          "en": "Producer cannot change size."
+        }
+      },
+      {
+        "title": {
+          "zh": "等待的对象是谓词",
+          "en": "Wait for a predicate"
+        },
+        "text": {
+          "zh": "业务状态是 size > 0 或 closed，不是 condition variable 本身。消费者持锁检查谓词，pthread_cond_wait 原子释放锁并等待。生产者持同一锁入队、改变 size，再 signal/broadcast。",
+          "en": "Business state is size > 0 or closed, not the condition variable itself. Consumer checks under lock; pthread_cond_wait atomically unlocks and waits. Producer enqueues and changes size under the same lock, then signals/broadcasts."
+        },
+        "code": "pthread_mutex_lock(&mu);\nwhile (size == 0 && !closed)\n    pthread_cond_wait(&cv, &mu);",
+        "observation": {
+          "zh": "等待期间生产者可持锁推进。",
+          "en": "Producer can lock and make progress while consumer waits."
+        }
+      },
+      {
+        "title": {
+          "zh": "唤醒不等于取得资源",
+          "en": "Wakeup does not grant a resource"
+        },
+        "text": {
+          "zh": "两个消费者都可能被广播唤醒。A 先重获 mutex，取走唯一元素；B 后重获时队列已空。虚假唤醒也可能发生。while 让 B 重新检查，而 if 会跳过检查直接取空队列。",
+          "en": "A broadcast may awaken both consumers. A reacquires mutex first and consumes the only item; B acquires later and sees an empty queue. Spurious wakeups are also possible. while rechecks; if would consume an empty queue."
+        },
+        "code": "if (size > 0) item = dequeue();\nelse { /* closed and empty: exit */ }",
+        "observation": {
+          "zh": "每次取得锁后以共享谓词为准。",
+          "en": "After reacquiring, trust the shared predicate."
+        }
+      },
+      {
+        "title": {
+          "zh": "把关闭纳入协议",
+          "en": "Include shutdown in the protocol"
+        },
+        "text": {
+          "zh": "生产者结束时在锁内设置 closed 并 broadcast，唤醒全部消费者。消费者只有在空且关闭时退出；若仍有数据先排空。pthread_join 保证生命周期结束后才销毁同步对象。",
+          "en": "On shutdown set closed under lock and broadcast to all consumers. Exit only if empty and closed; drain remaining items. Join before destroying synchronization objects."
+        },
+        "code": "pthread_mutex_lock(&mu);\nclosed = 1;\npthread_cond_broadcast(&cv);\npthread_mutex_unlock(&mu);",
+        "observation": {
+          "zh": "不会留下无任务且永久等待的消费者。",
+          "en": "No consumer should wait forever for absent work."
+        }
+      }
+    ],
+    "quiz": {
+      "question": {
+        "zh": "两个消费者等同一个队列，broadcast 后 B 重获锁发现 size=0 且 closed=0，该怎么做？",
+        "en": "After broadcast B reacquires lock with size=0 and closed=0. What should it do?"
+      },
+      "options": [
+        {
+          "zh": "直接 dequeue，因为已被唤醒",
+          "en": "Dequeue because it woke"
+        },
+        {
+          "zh": "退出线程",
+          "en": "Exit the thread"
+        },
+        {
+          "zh": "继续 cond_wait，重新检查谓词",
+          "en": "Wait again, checking predicate"
+        },
+        {
+          "zh": "持锁 sleep 等待生产者",
+          "en": "Sleep while holding mutex"
+        }
+      ],
+      "answer": 2,
+      "explanations": [
+        {
+          "zh": "唤醒不是资源预留。",
+          "en": "Wakeup is not resource reservation."
+        },
+        {
+          "zh": "队列还未关闭。",
+          "en": "Queue is not closed."
+        },
+        {
+          "zh": "正确。",
+          "en": "Correct."
+        },
+        {
+          "zh": "生产者会被锁挡住。",
+          "en": "Producer is blocked by the mutex."
+        }
+      ]
+    },
+    "lab": "python3 - <<'PY'\nimport threading\ncv=threading.Condition(); q=[]; closed=False; consumed=[]\ndef consumer():\n with cv:\n  while True:\n   while not q and not closed: cv.wait()\n   if not q: return\n   consumed.append(q.pop())\nts=[threading.Thread(target=consumer) for _ in range(2)]\nfor t in ts:t.start()\nwith cv:q.append(7);cv.notify_all()\nwith cv:closed=True;cv.notify_all()\nfor t in ts:t.join(2);assert not t.is_alive()\nprint(consumed)\nPY",
+    "expected": {
+      "zh": "[7]，两个线程均退出。Python Condition 在这里演示相同的谓词协议；C 版本见本章示例。",
+      "en": "[7], both threads exit. Python Condition illustrates the same predicate protocol; see the chapter C example."
+    },
+    "variation": {
+      "zh": "将队列加入三个元素再关闭，检查每个只消费一次。解释为什么不需要依赖唤醒顺序。",
+      "en": "Queue three items before closing; verify each is consumed once. Explain why wake order is irrelevant."
+    },
+    "actions": [
+      "wa",
+      "wb",
+      "put",
+      "a",
+      "b",
+      "spur",
+      "close"
+    ]
+  },
+  "12-sigfork": {
+    "problem": {
+      "zh": "多线程程序调用 fork 后，子进程为什么可能在 printf 中永远阻塞？",
+      "en": "Why can a multithreaded child hang in printf after fork?"
+    },
+    "steps": [
+      {
+        "title": {
+          "zh": "线程共享进程状态",
+          "en": "Threads share process state"
+        },
+        "text": {
+          "zh": "线程共享 libc、堆、FILE 与 fd 表，库内部通常有锁。线程 A 可能在 B 持有某内部锁时执行 fork。子只保留 A，其他线程不继续执行。",
+          "en": "Threads share libc, heap, FILE objects and descriptor table; libraries often use internal locks. A can fork while B owns one. Only A survives in child."
+        },
+        "code": "pthread_create(&worker, NULL, run, NULL);\npid_t p = fork();",
+        "observation": {
+          "zh": "子不包含完整的线程池。",
+          "en": "Child does not contain the full thread pool."
+        }
+      },
+      {
+        "title": {
+          "zh": "继承锁状态不是继承持锁线程",
+          "en": "Inherited lock state is not an inherited owner"
+        },
+        "text": {
+          "zh": "若锁状态被复制为 locked，原来持锁的 B 在子进程不存在，不能执行 unlock。即使某平台的 libc 特别处理自己的锁，也不能据此推断所有第三方库安全。",
+          "en": "A copied lock may remain locked while its original owner B no longer exists. Even if libc fixes some of its own locks, arbitrary third-party libraries cannot be assumed safe."
+        },
+        "code": "if (p == 0) { /* avoid arbitrary library calls */ }",
+        "observation": {
+          "zh": "未知库调用可能触发继承锁。",
+          "en": "Unknown library calls may encounter inherited locks."
+        }
+      },
+      {
+        "title": {
+          "zh": "最小子路径",
+          "en": "Minimal child path"
+        },
+        "text": {
+          "zh": "多线程 fork 后，在 exec 之前仅使用允许的 async-signal-safe 操作。准备参数与环境、文件操作方案等应在父完成。exec 失败使用 _exit，避免清理 handler 或 stdio。",
+          "en": "After multithreaded fork use only permitted async-signal-safe operations before exec. Prepare argv/env and file actions in parent. On exec failure use _exit to avoid cleanup handlers or stdio."
+        },
+        "code": "if (p == 0) {\n    execve(path, argv, envp);\n    _exit(127);\n}",
+        "observation": {
+          "zh": "成功 exec 替换映像；失败快速退出。",
+          "en": "Successful exec replaces image; failure exits immediately."
+        }
+      },
+      {
+        "title": {
+          "zh": "更简单的创建契约",
+          "en": "A simpler spawn contract"
+        },
+        "text": {
+          "zh": "如果只需要启动其他程序，posix_spawn 提供文件动作和属性，能避免任意子路径执行。pthread_atfork 只能协调已知锁，无法一般性修复所有库。",
+          "en": "If launching another program, posix_spawn provides file actions/attributes and avoids arbitrary child-path code. pthread_atfork coordinates known locks but cannot generally repair every library."
+        },
+        "code": "int err = posix_spawn(&pid, path, &actions, &attrs, argv, envp);",
+        "observation": {
+          "zh": "检查直接返回的错误号。",
+          "en": "Check the directly returned error number."
+        }
+      }
+    ],
+    "quiz": {
+      "question": {
+        "zh": "多线程程序需要启动新工具并重定向 stdout，哪个方案优先考虑？",
+        "en": "A multithreaded app must launch a tool with redirected stdout. Which approach is preferable?"
+      },
+      "options": [
+        {
+          "zh": "fork 后在子执行任意日志、malloc 和库回调",
+          "en": "Run arbitrary logging, malloc and callbacks in child"
+        },
+        {
+          "zh": "posix_spawn 文件动作或最小安全 fork/exec",
+          "en": "posix_spawn file actions or minimal safe fork/exec"
+        },
+        {
+          "zh": "让每个线程各 fork 一次",
+          "en": "Have every thread fork"
+        }
+      ],
+      "answer": 1,
+      "explanations": [
+        {
+          "zh": "会遇到锁继承风险。",
+          "en": "Inherited locks can be unsafe."
+        },
+        {
+          "zh": "正确。",
+          "en": "Correct."
+        },
+        {
+          "zh": "不能解决锁与生命周期问题。",
+          "en": "Does not solve locks or lifetime."
+        }
+      ]
+    },
+    "lab": "python3 - <<'PY'\nimport os,threading\nstop=threading.Event(); t=threading.Thread(target=stop.wait);t.start()\np=os.posix_spawn('/bin/echo',['echo','spawned'],os.environ.copy()); print('status',os.waitstatus_to_exitcode(os.waitpid(p,0)[1]));stop.set();t.join()\nPY",
+    "expected": {
+      "zh": "spawned；status 0。",
+      "en": "spawned; status 0."
+    },
+    "variation": {
+      "zh": "使用 posix_spawn 文件动作把输出重定向至新文件，检查父进程 stdout 未改变。",
+      "en": "Use posix_spawn file actions to redirect to a new file; check parent's stdout stays unchanged."
+    },
+    "actions": []
+  },
+  "13-shutdown": {
+    "problem": {
+      "zh": "服务收到 SIGTERM 时如何确保不丢失已经接受的任务？",
+      "en": "How should a service handle SIGTERM without losing accepted work?"
+    },
+    "steps": [
+      {
+        "title": {
+          "zh": "区分就绪与存活",
+          "en": "Separate readiness and liveness"
+        },
+        "text": {
+          "zh": "进程存在不等于可以处理请求。启动需恢复状态、初始化依赖，之后才进入 ready。停止时撤销 ready，避免新任务继续进入。",
+          "en": "A live PID need not mean serviceable. Recover state and initialize dependencies before ready. On shutdown withdraw readiness to stop new work."
+        },
+        "code": "state = ACCEPTING; /* only after initialization */",
+        "observation": {
+          "zh": "启动阶段不接受任务。",
+          "en": "Do not accept work during initialization."
+        }
+      },
+      {
+        "title": {
+          "zh": "信号只通知主循环",
+          "en": "Signal handler notifies main"
+        },
+        "text": {
+          "zh": "handler 设置 sig_atomic_t 标志或写自管道。主循环观察标志，关闭监听/暂停 intake，令队列不再增加。不要在 handler 中 join、malloc 或复杂日志。",
+          "en": "Handler sets sig_atomic_t flag or writes self-pipe. Main observes it, stops listening/intake and prevents queue growth. Do not join, allocate or log complex messages inside a handler."
+        },
+        "code": "static volatile sig_atomic_t stop;\nstatic void handler(int sig) { (void)sig; stop = 1; }",
+        "observation": {
+          "zh": "通知与实际关闭逻辑分离。",
+          "en": "Notification and shutdown logic are separate."
+        }
+      },
+      {
+        "title": {
+          "zh": "有界排空与提交边界",
+          "en": "Bounded draining and commit boundary"
+        },
+        "text": {
+          "zh": "已接受任务按契约完成或保留可恢复状态。以单调时间计算 deadline。输出尚未发送完的连接可在预算内排空，超时后关闭；持久任务则保留状态以便重启恢复。",
+          "en": "Accepted work completes or retains recoverable state per contract. Use a monotonic deadline. Drain pending output within budget; close on expiry. Durable work retains recovery state."
+        },
+        "code": "while (pending && before_deadline()) { /* progress */ }",
+        "observation": {
+          "zh": "停止是有界过程，不依赖无限等待。",
+          "en": "Shutdown is bounded, not indefinite."
+        }
+      },
+      {
+        "title": {
+          "zh": "未知结果与恢复",
+          "en": "Unknown outcomes and recovery"
+        },
+        "text": {
+          "zh": "远端请求发送后未获得确认，不可把它标记为未执行。保留稳定 ID、尝试记录和不确定状态，重启后查询或按幂等契约协调。服务监督器根据退出码和策略处理重启。",
+          "en": "An external request sent without confirmation is not known unexecuted. Preserve ID, attempt and uncertain status for lookup or idempotent reconciliation after restart. Supervisor handles exit status and restart policy."
+        },
+        "code": "persist(job_id, UNCERTAIN);",
+        "observation": {
+          "zh": "不确定不是失败，也不是成功。",
+          "en": "Uncertain is neither failure nor success."
+        }
+      }
+    ],
+    "quiz": {
+      "question": {
+        "zh": "正在排空时远端响应超时，本地没有 ack，如何记录？",
+        "en": "During drain a remote reply times out without local ack. What state?"
+      },
+      "options": [
+        {
+          "zh": "直接标记未执行并重发",
+          "en": "Mark not executed and replay"
+        },
+        {
+          "zh": "标记已成功",
+          "en": "Mark success"
+        },
+        {
+          "zh": "保留未知状态及稳定 ID，等待协调",
+          "en": "Preserve uncertainty and stable ID for reconciliation"
+        }
+      ],
+      "answer": 2,
+      "explanations": [
+        {
+          "zh": "远端可能已执行。",
+          "en": "Remote may have executed."
+        },
+        {
+          "zh": "没有确认。",
+          "en": "No confirmation."
+        },
+        {
+          "zh": "正确。",
+          "en": "Correct."
+        }
+      ]
+    },
+    "lab": "python3 - <<'PY'\nimport queue,threading\nq=queue.Queue();done=[]\ndef worker():\n while True:\n  x=q.get()\n  try:\n   if x is None:return\n   done.append(x)\n  finally:q.task_done()\nt=threading.Thread(target=worker);t.start()\nfor i in range(3):q.put(i)\nq.put(None);q.join();t.join();print(done)\nPY",
+    "expected": {
+      "zh": "[0, 1, 2]，队列结束且线程退出。示例仅演示合作式排空，不是持久化。",
+      "en": "[0, 1, 2], queue drained and worker exited. Cooperative drain only, not durability."
+    },
+    "variation": {
+      "zh": "综合任务服务中执行故障注入，再重启恢复，观察为什么内存队列与持久 spool 的保证不同。",
+      "en": "Inject a crash in the spool project and recover; compare memory queue vs durable spool."
+    },
+    "actions": []
+  },
+  "14-poll": {
+    "problem": {
+      "zh": "事件循环收到可读事件后，为什么仍要处理 EAGAIN 和短读？",
+      "en": "Why must an event loop handle EAGAIN and partial reads after readiness?"
+    },
+    "steps": [
+      {
+        "title": {
+          "zh": "阻塞与非阻塞契约",
+          "en": "Blocking and nonblocking contracts"
+        },
+        "text": {
+          "zh": "阻塞 read 在暂无数据时等待；非阻塞通常返回 -1/EAGAIN。非阻塞不是异步完成，而是允许调用者在不能推进时返回事件循环。每连接保留游标。",
+          "en": "Blocking read waits without data; nonblocking usually returns -1/EAGAIN. Nonblocking is not completion I/O; it yields to the loop when no progress is possible. Maintain per-connection cursors."
+        },
+        "code": "fcntl(fd, F_SETFL, flags | O_NONBLOCK);",
+        "observation": {
+          "zh": "不能推进时由应用决定等待策略。",
+          "en": "Application decides how to wait."
+        }
+      },
+      {
+        "title": {
+          "zh": "poll 只是报告机会",
+          "en": "poll reports an opportunity"
+        },
+        "text": {
+          "zh": "POLLIN 意味着读取可能推进（包括 EOF）。事件不替你消费数据，也不保证下一次调用仍然成功，其他线程或状态变化可能抢先。",
+          "en": "POLLIN indicates read may progress, including EOF. It does not consume bytes or guarantee subsequent success if another actor changes state."
+        },
+        "code": "struct pollfd p = { .fd = fd, .events = POLLIN };\npoll(&p, 1, timeout);",
+        "observation": {
+          "zh": "revents 只是就绪位。",
+          "en": "revents contains readiness flags."
+        }
+      },
+      {
+        "title": {
+          "zh": "电平与边缘",
+          "en": "Level versus edge"
+        },
+        "text": {
+          "zh": "电平触发通常在条件仍成立时重复报告；边缘触发强调变化。一次事件后只消费一个字节，余下数据可能没有新边沿。持续非阻塞读取到 EAGAIN，或主动安排后续处理以兼顾公平。",
+          "en": "Level triggering typically reports while a condition holds; edge focuses on transitions. Consuming one byte can leave data without a new edge. Drain nonblocking reads to EAGAIN or explicitly reschedule for fairness."
+        },
+        "code": "while ((n = read(fd, buf, sizeof buf)) > 0) consume(buf,n);",
+        "observation": {
+          "zh": "n==0 处理 EOF；n<0 分类 errno。",
+          "en": "n==0 handles EOF; n<0 classifies errno."
+        }
+      },
+      {
+        "title": {
+          "zh": "写入与背压",
+          "en": "Output and backpressure"
+        },
+        "text": {
+          "zh": "只有存在待写数据时才关注 POLLOUT，否则经常空唤醒。写入正返回推进游标，EAGAIN 保留剩余缓冲。达到高水位暂停读取或拒绝请求，不能无限积压。",
+          "en": "Subscribe to POLLOUT only while bytes are pending; otherwise repeated wakeups waste CPU. Advance on positive writes, retain remainder on EAGAIN. At high watermarks pause reads or reject rather than queue without bound."
+        },
+        "code": "events = out_pending ? POLLOUT : POLLIN;",
+        "observation": {
+          "zh": "一条连接的慢消费者不应耗尽整个服务内存。",
+          "en": "A slow peer must not exhaust service memory."
+        }
+      }
+    ],
+    "quiz": {
+      "question": {
+        "zh": "EPOLLET 后 read 1 字节，缓冲仍有数据。下一次 wait 无事件，原因？",
+        "en": "After EPOLLET, read one byte; data remains but no next event. Why?"
+      },
+      "options": [
+        {
+          "zh": "剩余数据消失",
+          "en": "Remaining data disappeared"
+        },
+        {
+          "zh": "条件一直为真，未出现新边沿",
+          "en": "Condition stayed true; no new edge"
+        },
+        {
+          "zh": "poll 自动读走了剩余数据",
+          "en": "poll consumed the remaining bytes"
+        }
+      ],
+      "answer": 1,
+      "explanations": [
+        {
+          "zh": "仍需继续读取。",
+          "en": "Still need to read."
+        },
+        {
+          "zh": "正确。",
+          "en": "Correct."
+        },
+        {
+          "zh": "通知不消费数据。",
+          "en": "Notification consumes no data."
+        }
+      ]
+    },
+    "lab": "python3 - <<'PY'\nimport os,select\nr,w=os.pipe(); os.set_blocking(r,False); os.write(w,b'ABC')\np=select.poll();p.register(r,select.POLLIN);print(bool(p.poll(0)),os.read(r,1));print(bool(p.poll(0)),os.read(r,8))\ntry:os.read(r,1)\nexcept BlockingIOError:print('EAGAIN')\nos.close(w); print(os.read(r,1));os.close(r)\nPY",
+    "expected": {
+      "zh": "True b'A'；True b'BC'；EAGAIN；b''（EOF）。",
+      "en": "True b'A'; True b'BC'; EAGAIN; b'' (EOF)."
+    },
+    "variation": {
+      "zh": "Linux 上用 select.epoll 注册 EPOLLET；对比只读 1 字节和读到 EAGAIN 后的通知。",
+      "en": "On Linux use select.epoll with EPOLLET; compare a one-byte read and draining to EAGAIN."
+    },
+    "actions": [
+      "send",
+      "poll",
+      "read",
+      "drain",
+      "mode"
+    ]
+  },
+  "15-pipes": {
+    "problem": {
+      "zh": "生产者已经退出，消费者为什么仍然等不到 EOF？",
+      "en": "Why can a consumer wait for EOF after the producer has exited?"
+    },
+    "steps": [
+      {
+        "title": {
+          "zh": "管道有两个端点",
+          "en": "A pipe has two ends"
+        },
+        "text": {
+          "zh": "pipe 创建读 fd 和写 fd，缓冲存在内核。fork 后父子各持有两个端点引用，因此逻辑角色与真实持有引用不同。",
+          "en": "pipe creates read and write descriptors with a kernel buffer. After fork both processes hold inherited endpoint references; logical roles differ from actual ownership."
+        },
+        "code": "int p[2]; pipe(p); pid_t child = fork();",
+        "observation": {
+          "zh": "父子共四个 fd 引用两个端点。",
+          "en": "Four descriptor references to two endpoints."
+        }
+      },
+      {
+        "title": {
+          "zh": "关闭无用端点是协议",
+          "en": "Closing unused ends is protocol"
+        },
+        "text": {
+          "zh": "生产者关闭读端，消费者关闭写端；若消费者或其他进程忘记关闭写端，内核认为写者仍存在。读完缓冲后 read 会等待或 EAGAIN，而非 EOF。",
+          "en": "Producer closes read end, consumer closes write end. If consumer or another process forgets to close a writer, kernel still sees writers. Drained reads wait or yield EAGAIN, not EOF."
+        },
+        "code": "/* producer */ close(p[0]);\n/* consumer */ close(p[1]);",
+        "observation": {
+          "zh": "所有实际写引用关闭后 EOF 才可能出现。",
+          "en": "EOF requires every actual write reference to close."
+        }
+      },
+      {
+        "title": {
+          "zh": "有界缓冲与原子写",
+          "en": "Bounded buffer and atomic writes"
+        },
+        "text": {
+          "zh": "管道容量有限，满时阻塞或 EAGAIN。PIPE_BUF 是适用写入的原子性上限，不是容量，不规定读边界。并行 pipeline 必须启动消费者，不能先等待生产者写完。",
+          "en": "Pipe capacity is bounded; full means blocking/EAGAIN. PIPE_BUF is the applicable atomic write bound, not capacity or read framing. Start consumers concurrently rather than waiting for producers to finish first."
+        },
+        "code": "write(p[1], buf, len);",
+        "observation": {
+          "zh": "检查实际写入量与 EPIPE。",
+          "en": "Check transferred count and EPIPE."
+        }
+      },
+      {
+        "title": {
+          "zh": "EOF 与无读者的不同方向",
+          "en": "EOF versus no readers"
+        },
+        "text": {
+          "zh": "所有写端关闭且缓冲为空时，非零长度 read 返回 0。所有读端关闭后写入产生 SIGPIPE 或 EPIPE。两种情况是不同方向的关闭条件。",
+          "en": "After all writers close and buffered data drains, nonzero-length read returns zero. With no readers, write triggers SIGPIPE or EPIPE. These are distinct directional closure conditions."
+        },
+        "code": "close(p[1]);\nssize_t n = read(p[0], buf, sizeof buf);",
+        "observation": {
+          "zh": "缓冲已空时 n=0。",
+          "en": "n=0 once drained."
+        }
+      }
+    ],
+    "quiz": {
+      "question": {
+        "zh": "缓冲为空，消费者持有自己的未关闭写端，其他写者都退出。read 行为？",
+        "en": "Buffer empty, consumer still holds its writer, all other writers exited. read?"
+      },
+      "options": [
+        {
+          "zh": "EOF",
+          "en": "EOF"
+        },
+        {
+          "zh": "阻塞或 EAGAIN",
+          "en": "Block or EAGAIN"
+        },
+        {
+          "zh": "自动关闭消费者 fd",
+          "en": "Automatically close consumer fd"
+        }
+      ],
+      "answer": 1,
+      "explanations": [
+        {
+          "zh": "仍有一个写引用。",
+          "en": "A writer remains."
+        },
+        {
+          "zh": "正确。",
+          "en": "Correct."
+        },
+        {
+          "zh": "内核不会按应用角色关闭 fd。",
+          "en": "Kernel does not close by application role."
+        }
+      ]
+    },
+    "lab": "python3 - <<'PY'\nimport os\nr,w=os.pipe(); w2=os.dup(w);os.set_blocking(r,False);os.write(w,b'X');os.close(w)\nprint(os.read(r,1))\ntry:os.read(r,1)\nexcept BlockingIOError:print('writer remains')\nos.close(w2);print('EOF',os.read(r,1));os.close(r)\nPY",
+    "expected": {
+      "zh": "b'X'；writer remains；EOF b''。",
+      "en": "b'X'; writer remains; EOF b''."
+    },
+    "variation": {
+      "zh": "增加第三个写引用并改变关闭顺序，预测什么时候 EOF。",
+      "en": "Add a third writer reference and alter close order; predict EOF."
+    },
+    "actions": [
+      "write",
+      "close",
+      "read"
+    ]
+  },
+  "16-transfer": {
+    "problem": {
+      "zh": "为什么网络服务不能直接对每次 recv 的结果调用 JSON.parse？",
+      "en": "Why can't a network service simply JSON-parse every recv result?"
+    },
+    "steps": [
+      {
+        "title": {
+          "zh": "TCP 提供字节流",
+          "en": "TCP provides a byte stream"
+        },
+        "text": {
+          "zh": "send 的调用边界不属于 TCP 交付语义。网络分段、缓冲和调度可能使 recv 得到部分消息或多个消息。成功 send 只表示本地接受字节，不是远端业务成功。",
+          "en": "send boundaries are not TCP delivery semantics. Segmentation, buffering and scheduling can make recv return partial or multiple messages. Successful send means local acceptance, not remote execution."
+        },
+        "code": "send(fd, \"ab\", 2, 0);\nsend(fd, \"cd\", 2, 0);",
+        "observation": {
+          "zh": "对端可能一次收到 abcd，也可能分开。",
+          "en": "Peer may receive abcd together or in parts."
+        }
+      },
+      {
+        "title": {
+          "zh": "定义消息格式",
+          "en": "Define a wire format"
+        },
+        "text": {
+          "zh": "例如 4 字节大端长度前缀加 payload。读取头部直到完整后解码长度，先检查最大值，再分配或读取数据。保持输入状态为 header/body 以及剩余长度。",
+          "en": "For example use a four-byte big-endian length plus payload. Read a complete header, decode, check maximum before allocation/read. Retain header/body state and remaining length."
+        },
+        "code": "uint32_t wire;\n/* collect exactly 4 bytes, then */\nuint32_t len = ntohl(wire);",
+        "observation": {
+          "zh": "长度 0 可表示合法空帧，不能等同 EOF。",
+          "en": "Zero-length frame can be valid, distinct from EOF."
+        }
+      },
+      {
+        "title": {
+          "zh": "增量解析与短传输",
+          "en": "Incremental parsing and partial transfers"
+        },
+        "text": {
+          "zh": "收到数据追加到缓冲或推进当前帧位置。只有完整帧才交付，剩余数据保留供下一次解析。非阻塞 EAGAIN 仅表示等待；EOF 时若还有半帧，报告截断。",
+          "en": "Append arrivals to a buffer or advance the frame cursor. Deliver only complete frames; retain remainder. Nonblocking EAGAIN means wait; EOF with a partial frame means truncation."
+        },
+        "code": "if (received == expected) deliver_frame();",
+        "observation": {
+          "zh": "不能将短 recv 当协议错误。",
+          "en": "Short recv is not itself a protocol error."
+        }
+      },
+      {
+        "title": {
+          "zh": "用输出游标实现背压",
+          "en": "Use an output cursor for backpressure"
+        },
+        "text": {
+          "zh": "响应同样有边界和短写问题；只在有待发字节时关注可写。限制每连接缓冲、最大帧、活动连接、超时。慢客户端不能让服务器无限增长队列。",
+          "en": "Replies also have framing/partial-write issues. Subscribe to writability only when output is pending. Bound per-connection buffers, frame size, clients and deadlines. Slow peers must not grow queues indefinitely."
+        },
+        "code": "out_pos += (size_t)n; /* n > 0 */",
+        "observation": {
+          "zh": "输出完全发送才释放或复用缓冲。",
+          "en": "Release/reuse only after output is fully sent."
+        }
+      }
+    ],
+    "quiz": {
+      "question": {
+        "zh": "头部表示长度 8，但 recv 只得到 3 个 payload 字节且连接仍打开，应如何处理？",
+        "en": "Header says 8; recv gives only three payload bytes and connection stays open. What now?"
+      },
+      "options": [
+        {
+          "zh": "立即判定协议错误",
+          "en": "Immediate protocol error"
+        },
+        {
+          "zh": "保留3字节和进度，继续收剩余5字节",
+          "en": "Retain three bytes and receive five more"
+        },
+        {
+          "zh": "把3字节当完整消息",
+          "en": "Treat three bytes as a full frame"
+        }
+      ],
+      "answer": 1,
+      "explanations": [
+        {
+          "zh": "TCP 可以短读。",
+          "en": "TCP may short-read."
+        },
+        {
+          "zh": "正确。",
+          "en": "Correct."
+        },
+        {
+          "zh": "违反帧长度契约。",
+          "en": "Violates framing contract."
+        }
+      ]
+    },
+    "lab": "python3 - <<'PY'\nimport struct\nchunks=[b'\\x00\\x00',b'\\x00\\x03a',b'bc'+struct.pack('!I',1)+b'z']; buf=b'';frames=[]\nfor c in chunks:\n buf+=c\n while len(buf)>=4:\n  n=struct.unpack('!I',buf[:4])[0];assert n<=1024\n  if len(buf)<4+n:break\n  frames.append(buf[4:4+n]);buf=buf[4+n:]\n print(frames, len(buf))\nPY",
+    "expected": {
+      "zh": "第一次、第二次没有完整帧，最后得到 [b'abc', b'z'] 且剩余 0。",
+      "en": "No complete frames after first two chunks; finally [b'abc', b'z'] and no remainder."
+    },
+    "variation": {
+      "zh": "加入超限长度和不完整尾部；为 EOF 情况明确失败。再运行本章 TCP 项目。",
+      "en": "Add oversize length and incomplete tail; define failure on EOF. Then run the TCP project."
+    },
+    "actions": [
+      "a",
+      "rest",
+      "parse"
+    ]
+  },
+  "17-rights": {
+    "problem": {
+      "zh": "低权限进程如何只获得一个指定文件的读取能力，而不是拥有整个目录权限？",
+      "en": "How can a low-privilege process receive access to one file rather than an entire directory?"
+    },
+    "steps": [
+      {
+        "title": {
+          "zh": "整数不是跨进程句柄",
+          "en": "An integer is not a cross-process handle"
+        },
+        "text": {
+          "zh": "fd 3 只是发送进程 fd 表中的索引；接收进程的 3 可能是其他文件。传输数字不转移内核对象引用。",
+          "en": "fd 3 is an index in sender's table; receiver's 3 may mean another file. Sending the integer does not transfer a kernel reference."
+        },
+        "code": "write(sock, &fd, sizeof fd); /* not descriptor passing */",
+        "observation": {
+          "zh": "对端仅收到数字。",
+          "en": "Peer receives only a number."
+        }
+      },
+      {
+        "title": {
+          "zh": "使用控制消息传递引用",
+          "en": "Transfer a reference with ancillary data"
+        },
+        "text": {
+          "zh": "UNIX socket 的 sendmsg/recvmsg 支持 ancillary control data。SCM_RIGHTS 携带打开文件引用，内核在接收进程安装新 fd。消息还应携带协议数据和请求关联。",
+          "en": "UNIX socket sendmsg/recvmsg support ancillary data. SCM_RIGHTS carries an open-file reference; kernel installs a new fd in receiver. Include protocol payload and request correlation."
+        },
+        "code": "cmsg->cmsg_level = SOL_SOCKET;\ncmsg->cmsg_type = SCM_RIGHTS;",
+        "observation": {
+          "zh": "接收者数字可与发送者不同。",
+          "en": "Receiver descriptor number may differ."
+        }
+      },
+      {
+        "title": {
+          "zh": "共享 OFD 与权限边界",
+          "en": "Shared OFD and privilege boundary"
+        },
+        "text": {
+          "zh": "传递引用后双方通常共享 OFD 偏移和状态标志。访问模式在打开时确定，不能借接收 fd 自动获得目录权限。代理应仅打开必要模式，并验证请求身份、路径和实际对象类型。",
+          "en": "Both typically share OFD offset/status flags. Access mode was chosen at open; receiving an fd does not grant directory privileges. Broker opens minimum access and validates identity/path/actual object type."
+        },
+        "code": "int fd = openat(rootfd, name, O_RDONLY | O_NOFOLLOW);",
+        "observation": {
+          "zh": "O_NOFOLLOW 仅最终组件；安全解析需更严格条件。",
+          "en": "O_NOFOLLOW covers only final component; secure resolution needs stricter constraints."
+        }
+      },
+      {
+        "title": {
+          "zh": "处理截断和所有权",
+          "en": "Handle truncation and ownership"
+        },
+        "text": {
+          "zh": "recvmsg 必须检测 MSG_CTRUNC 并验证控制消息类型、长度和个数。收到的 fd 由接收者负责关闭，错误也清理；设置 CLOEXEC。发送成功后代理可以关闭自己的引用。",
+          "en": "Check MSG_CTRUNC, validate ancillary type/size/count. Receiver owns delivered fds and closes them on error; set CLOEXEC. Sender can close its own reference after successful transfer."
+        },
+        "code": "recvmsg(sock, &msg, flags); /* validate before use */",
+        "observation": {
+          "zh": "接收者继续访问对象，不依赖发送者保持 fd。",
+          "en": "Receiver retains access independently of sender fd."
+        }
+      }
+    ],
+    "quiz": {
+      "question": {
+        "zh": "发送者读 A 后传 fd，接收者随后 read 一个字节。通常读到什么？",
+        "en": "Sender reads A then passes fd; receiver reads one byte. Usually what?"
+      },
+      "options": [
+        {
+          "zh": "A，传递自动重置位置",
+          "en": "A; transfer resets offset"
+        },
+        {
+          "zh": "B，共享 OFD 已推进",
+          "en": "B; shared OFD advanced"
+        },
+        {
+          "zh": "必然 EBADF",
+          "en": "Always EBADF"
+        }
+      ],
+      "answer": 1,
+      "explanations": [
+        {
+          "zh": "传递不创建新的独立 OFD。",
+          "en": "Transfer does not create an independent OFD."
+        },
+        {
+          "zh": "正确。",
+          "en": "Correct."
+        },
+        {
+          "zh": "接收者拥有新有效描述符。",
+          "en": "Receiver has a valid new descriptor."
+        }
+      ]
+    },
+    "lab": "python3 - <<'PY'\nimport socket,os,array\nopen('demo','wb').write(b'ABC');fd=os.open('demo',os.O_RDONLY);os.read(fd,1)\na,b=socket.socketpair();a.sendmsg([b'F'],[(socket.SOL_SOCKET,socket.SCM_RIGHTS,array.array('i',[fd]))]);os.close(fd)\nmsg,anc,flags,_=b.recvmsg(1,socket.CMSG_SPACE(array.array('i').itemsize));assert not flags & socket.MSG_CTRUNC\nfor level,kind,data in anc:\n if level==socket.SOL_SOCKET and kind==socket.SCM_RIGHTS:\n  ids=array.array('i');ids.frombytes(data[:len(data)-len(data)%ids.itemsize]);\n  for f in ids:print(os.read(f,1));os.close(f)\na.close();b.close()\nPY",
+    "expected": {
+      "zh": "b'B'，原 fd 关闭后仍可读。仅在本地普通用户权限下运行。",
+      "en": "b'B', readable after original fd closes. Run as an ordinary local user."
+    },
+    "variation": {
+      "zh": "将发送者读改成 pread，比较接收者起始位置。",
+      "en": "Replace sender read with pread; compare starting position."
+    },
+    "actions": [
+      "readS",
+      "send",
+      "closeS",
+      "readR"
+    ]
+  },
+  "18-vmin": {
+    "problem": {
+      "zh": "交互 CLI 为什么按一个键未必立即得到 read 返回？",
+      "en": "Why might an interactive CLI not receive a read result after one keystroke?"
+    },
+    "steps": [
+      {
+        "title": {
+          "zh": "规范模式由行规程决定边界",
+          "en": "Canonical mode uses line-discipline boundaries"
+        },
+        "text": {
+          "zh": "ICANON 打开时，行规程处理擦除、回显及行结束字符，应用通常到完整行或 EOF 条件才读取。ECHO 与 ICANON 独立，关闭回显不改变行缓冲。",
+          "en": "With ICANON, line discipline handles erase, echo and line termination. Application generally reads after line/EOF conditions. ECHO is independent of ICANON; disabling echo does not change line buffering."
+        },
+        "code": "attrs.c_lflag &= ~ECHO; /* still canonical */",
+        "observation": {
+          "zh": "屏幕无回显不等于逐键读取。",
+          "en": "No echo does not imply per-key reads."
+        }
+      },
+      {
+        "title": {
+          "zh": "切换非规范模式",
+          "en": "Switch to noncanonical mode"
+        },
+        "text": {
+          "zh": "关闭 ICANON 后，以 VMIN/VTIME 定义读取条件。MIN=0 TIME=0 立即返回当前数据；MIN>0 TIME=0 等待最低字节数。请求长度、信号和 O_NONBLOCK 还可能影响行为。",
+          "en": "With ICANON off, VMIN/VTIME select read conditions. Both zero: immediate current data. Positive MIN, zero TIME: wait for minimum bytes. Requested length, signals and O_NONBLOCK can also affect behavior."
+        },
+        "code": "attrs.c_lflag &= ~ICANON;\nattrs.c_cc[VMIN] = 3;\nattrs.c_cc[VTIME] = 0;",
+        "observation": {
+          "zh": "读请求足够大时通常等待3字节。",
+          "en": "With sufficient read size, typically waits for three bytes."
+        }
+      },
+      {
+        "title": {
+          "zh": "两种计时起点",
+          "en": "Two timer origins"
+        },
+        "text": {
+          "zh": "MIN=0 TIME>0 从 read 开始计时，有首字节即返回或超时返回0。MIN>0 TIME>0 则通常首字节到达后开始字节间计时，每个新字节重新计时。没有首字节时可能无限等待。",
+          "en": "MIN zero/TIME positive starts timing at read; first byte or timeout returns. Both positive normally start interbyte timing after first byte, restarting with new bytes; no first byte can mean indefinite wait."
+        },
+        "code": "attrs.c_cc[VMIN] = 3;\nattrs.c_cc[VTIME] = 2; /* 0.2s interbyte */",
+        "observation": {
+          "zh": "0.2 秒不是整个 read 的总超时。",
+          "en": "0.2s is not total read timeout."
+        }
+      },
+      {
+        "title": {
+          "zh": "保存和恢复配置",
+          "en": "Save and restore configuration"
+        },
+        "text": {
+          "zh": "先 tcgetattr 保存原值，再修改副本；tcsetattr 选择立即或排空等策略。退出统一恢复。最好用独立 PTY 实验，避免当前 shell 设置异常。",
+          "en": "Save original via tcgetattr, modify a copy and select immediate/drain policy with tcsetattr. Restore in cleanup. Use isolated PTY to avoid damaging the current shell."
+        },
+        "code": "tcsetattr(fd, TCSANOW, &original);",
+        "observation": {
+          "zh": "SIGKILL 无法执行恢复逻辑。",
+          "en": "SIGKILL cannot run restoration."
+        }
+      }
+    ],
+    "quiz": {
+      "question": {
+        "zh": "VMIN=3,VTIME=2，read 已调用 5 秒但无任何输入。是否必然返回？",
+        "en": "VMIN=3, VTIME=2, read has waited 5s without input. Must it return?"
+      },
+      "options": [
+        {
+          "zh": "是，0.2 秒已到",
+          "en": "Yes; 0.2s elapsed"
+        },
+        {
+          "zh": "否，字节间计时通常尚未启动",
+          "en": "No; interbyte timer normally hasn't started"
+        },
+        {
+          "zh": "是，VMIN 自动降为0",
+          "en": "Yes; VMIN becomes zero"
+        }
+      ],
+      "answer": 1,
+      "explanations": [
+        {
+          "zh": "计时起点不是调用时。",
+          "en": "Timer does not start at call."
+        },
+        {
+          "zh": "正确。",
+          "en": "Correct."
+        },
+        {
+          "zh": "设置不会自动更改。",
+          "en": "Settings do not change automatically."
+        }
+      ]
+    },
+    "lab": "python3 - <<'PY'\nimport os,pty,termios,time\nm,s=pty.openpty();a=termios.tcgetattr(s);a[3]&=~(termios.ICANON|termios.ECHO);a[6][termios.VMIN]=0;a[6][termios.VTIME]=1;termios.tcsetattr(s,termios.TCSANOW,a)\nt=time.monotonic();print(os.read(s,16),round(time.monotonic()-t,2));os.write(m,b'x');print(os.read(s,16));os.close(s);os.close(m)\nPY",
+    "expected": {
+      "zh": "约0.1秒返回 b''，写入 x 后读到 b'x'。",
+      "en": "b'' after about 0.1s, then b'x' after writing x."
+    },
+    "variation": {
+      "zh": "使用独立 PTY，改成 MIN=3 TIME=2 并用有界测试验证首字节前不超时。",
+      "en": "With an isolated PTY, try MIN=3 TIME=2 and use bounded testing to verify no pre-first-byte timeout."
+    },
+    "actions": [
+      "min",
+      "time",
+      "start",
+      "tick",
+      "byte"
+    ]
+  },
+  "19-pair": {
+    "problem": {
+      "zh": "为什么 SSH、终端录制和容器交互不能简单地用两根普通 pipe 代替 PTY？",
+      "en": "Why can't SSH, terminal recording and container interaction simply use two pipes instead of a PTY?"
+    },
+    "steps": [
+      {
+        "title": {
+          "zh": "两端角色不同",
+          "en": "Two distinct endpoint roles"
+        },
+        "text": {
+          "zh": "master 是代理控制的端点，slave 是应用所见终端。应用读写 slave 时会经过终端行规程；代理向 master 写入键盘字节，从 master 读取应用输出。",
+          "en": "Master belongs to the relay, slave is the terminal seen by the application. Slave I/O passes line discipline; relay writes keystrokes to master and reads output from it."
+        },
+        "code": "int master, slave;\n/* openpty(&master,&slave,...) on supporting platforms */",
+        "observation": {
+          "zh": "slave 上 isatty 为真，pipe 上为假。",
+          "en": "isatty true on slave, false on pipe."
+        }
+      },
+      {
+        "title": {
+          "zh": "输入和输出并非透明字节传输",
+          "en": "Input/output are not transparent bytes"
+        },
+        "text": {
+          "zh": "slave 规范模式可缓存一行，处理退格和回显；输出 OPOST/ONLCR 可将 LF 转成 CRLF。二进制协议不应默认使用 PTY。",
+          "en": "Slave canonical mode can buffer lines, erase and echo; OPOST/ONLCR may turn LF into CRLF. Binary protocols should not default to PTY."
+        },
+        "code": "write(slave, \"hello\\n\", 6);",
+        "observation": {
+          "zh": "master 可能读到 hello\\r\\n。",
+          "en": "Master may read hello\\r\\n."
+        }
+      },
+      {
+        "title": {
+          "zh": "控制终端需要会话关系",
+          "en": "Controlling terminal requires session setup"
+        },
+        "text": {
+          "zh": "仅 dup2 slave 到 stdin 不必获得控制终端。交互子进程通常 setsid，再打开/取得 slave 作为控制终端，接上标准流。终端信号和作业控制依赖该关系。",
+          "en": "dup2 of slave to stdin need not acquire a controlling terminal. Interactive child typically setsid, acquires slave as controlling terminal, then wires standard streams. Terminal signals/job control rely on this relationship."
+        },
+        "code": "setsid();\n/* acquire slave controlling terminal per OS */",
+        "observation": {
+          "zh": "不是只靠 isatty 就具备作业控制。",
+          "en": "isatty alone does not provide job control."
+        }
+      },
+      {
+        "title": {
+          "zh": "代理的生命周期",
+          "en": "Relay lifecycle"
+        },
+        "text": {
+          "zh": "父保留 master，关闭 slave；双向 poll 与有界缓冲处理输入输出。子退出后仍应排空剩余输出，识别平台 EOF/EIO，再 waitpid 回收。窗口变化同步到 slave，退出恢复本地终端。",
+          "en": "Parent retains master and closes slave; bidirectional poll and bounded buffers handle I/O. After child exit drain output, recognize platform EOF/EIO and reap. Propagate window changes and restore local terminal on exit."
+        },
+        "code": "close(slave);\n/* relay both directions, drain and reap */",
+        "observation": {
+          "zh": "退出状态与 I/O 结束是不同事件。",
+          "en": "Exit status and I/O end are distinct events."
+        }
+      }
+    ],
+    "quiz": {
+      "question": {
+        "zh": "子进程 exit(0) 后，代理马上关闭 master，可能丢失什么？",
+        "en": "Child exits zero; relay closes master immediately. What may be lost?"
+      },
+      "options": [
+        {
+          "zh": "最后未转发的输出",
+          "en": "Final buffered output"
+        },
+        {
+          "zh": "父进程 PID",
+          "en": "Parent PID"
+        },
+        {
+          "zh": "终端属性一定自动恢复",
+          "en": "Terminal settings automatically restore"
+        }
+      ],
+      "answer": 0,
+      "explanations": [
+        {
+          "zh": "正确，退出不意味着输出已排空。",
+          "en": "Correct: exit does not mean output drained."
+        },
+        {
+          "zh": "关闭 master 不改变父 PID。",
+          "en": "Closing master does not change parent PID."
+        },
+        {
+          "zh": "属性恢复需明确清理。",
+          "en": "Restoration requires explicit cleanup."
+        }
+      ]
+    },
+    "lab": "python3 - <<'PY'\nimport os,pty\nm,s=pty.openpty();r,w=os.pipe();print('tty',os.isatty(s),os.isatty(r));os.write(s,b'hello\\n');print(repr(os.read(m,64)));os.close(m);os.close(s);os.close(r);os.close(w)\nPY",
+    "expected": {
+      "zh": "tty True False；常见输出 b'hello\\r\\n'，依默认终端属性。",
+      "en": "tty True False; commonly b'hello\\r\\n', depending on default terminal settings."
+    },
+    "variation": {
+      "zh": "在 slave 上关闭 OPOST，比较换行字节；始终只改实验 PTY。",
+      "en": "Disable OPOST on the slave and compare newline bytes; modify only the lab PTY."
+    },
+    "actions": []
+  },
+  "20-recovery": {
+    "problem": {
+      "zh": "如何设计一个在写入一半时崩溃仍可恢复的简单文件数据库？",
+      "en": "How do you design a simple file database that recovers from a crash midway through a write?"
+    },
+    "steps": [
+      {
+        "title": {
+          "zh": "先定义持久格式与合法记录",
+          "en": "Define durable format and valid records"
+        },
+        "text": {
+          "zh": "每条记录包含 magic、版本或操作码、key/value 长度、校验与载荷。长度字段有最大值且先验证边界；完整记录可作为单记录提交边界。不要将内存 struct 原样持久化。",
+          "en": "Each record has magic, version/op, key/value lengths, checksum and payload. Bound lengths and validate before accessing data. A complete valid record can define a single-record commit boundary. Do not dump native structs."
+        },
+        "code": "header = magic | key_len | value_len | op | checksum;",
+        "observation": {
+          "zh": "磁盘格式与 CPU ABI 无关。",
+          "en": "On-disk format independent of CPU ABI."
+        }
+      },
+      {
+        "title": {
+          "zh": "更新是追加新版本",
+          "en": "Update by appending a new version"
+        },
+        "text": {
+          "zh": "先在进程间锁保护下找到日志末尾，追加完整记录。旧版本仍存在，新版本成功提交后索引指向最新位置；删除使用 tombstone。多个写者需一致的锁和顺序协议。",
+          "en": "Under interprocess lock find log end and append complete record. Old version remains; after commit index points to latest position. Delete uses tombstone. Writers share one lock/order protocol."
+        },
+        "code": "write_exact(fd, header, header_len);\nwrite_exact(fd, payload, payload_len);",
+        "observation": {
+          "zh": "写入中途可能留下不完整尾部。",
+          "en": "A crash during writing may leave partial tail."
+        }
+      },
+      {
+        "title": {
+          "zh": "确认与崩溃窗口",
+          "en": "Acknowledgement and crash windows"
+        },
+        "text": {
+          "zh": "写入成功不等于持久化。fsync 成功（按存储契约）后才确认。确认前崩溃的完整记录可能已经持久，因此客户端结果未知，不能承诺回滚。",
+          "en": "Successful write is not durability. Acknowledge only after fsync success per storage contract. A complete record before ack may already be durable; client outcome is uncertain, not guaranteed rollback."
+        },
+        "code": "if (fsync(fd) < 0) { /* uncertain; don't acknowledge */ }",
+        "observation": {
+          "zh": "区分未确认和确定失败。",
+          "en": "Distinguish unacknowledged and known failure."
+        }
+      },
+      {
+        "title": {
+          "zh": "扫描、校验与重建",
+          "en": "Scan, validate and rebuild"
+        },
+        "text": {
+          "zh": "重启从记录边界逐条检查头、长度和校验，重建最新键索引。不完整最后记录可以按格式策略丢弃；中间完整记录校验失败应报损坏，不能静默删除后续确认数据。",
+          "en": "On restart scan boundaries, validate headers, lengths and checksums, rebuild latest-key index. A partial final record can be discarded under format policy; a complete corrupt interior record should fail rather than silently erase later acknowledged data."
+        },
+        "code": "if (partial_tail) truncate_to(valid_end);\nelse if (bad_checksum) fail_recovery();",
+        "observation": {
+          "zh": "恢复成功依赖定义好的格式，不是猜测。",
+          "en": "Recovery follows a defined format, not guesswork."
+        }
+      }
+    ],
+    "quiz": {
+      "question": {
+        "zh": "扫描看到完整记录校验失败，而其后还有数据。应该怎样做？",
+        "en": "Scan finds a complete bad-checksum record followed by data. What should recovery do?"
+      },
+      "options": [
+        {
+          "zh": "直接截断到上条记录并报告成功",
+          "en": "Truncate silently and report success"
+        },
+        {
+          "zh": "将校验失败的数据照常返回",
+          "en": "Return corrupt data"
+        },
+        {
+          "zh": "报告损坏，按明确恢复策略处理",
+          "en": "Report corruption and follow defined recovery policy"
+        }
+      ],
+      "answer": 2,
+      "explanations": [
+        {
+          "zh": "可能静默丢失已确认数据。",
+          "en": "May silently lose acknowledged data."
+        },
+        {
+          "zh": "违反格式完整性。",
+          "en": "Violates integrity."
+        },
+        {
+          "zh": "正确。",
+          "en": "Correct."
+        }
+      ]
+    },
+    "lab": "python3 - <<'PY'\nimport struct,zlib\nrecords=[b'A',b'B'];log=b''.join(struct.pack('!II',len(x),zlib.crc32(x))+x for x in records)+b'\\x00\\x00'\npos=0;out=[]\nwhile len(log)-pos>=8:\n n,c=struct.unpack('!II',log[pos:pos+8]);assert n<=1024\n if len(log)-pos-8<n:break\n x=log[pos+8:pos+8+n];assert zlib.crc32(x)==c;out.append(x);pos+=8+n\nprint(out,'valid_end',pos,'tail',len(log)-pos)\nPY",
+    "expected": {
+      "zh": "[b'A', b'B'] valid_end 18 tail 2。此为格式恢复演示，非真实掉电验证。",
+      "en": "[b'A', b'B'] valid_end 18 tail 2. Format recovery demo, not power-loss validation."
+    },
+    "variation": {
+      "zh": "翻转第一条完整记录的数据，验证校验失败。再运行 C KV 项目对应测试。",
+      "en": "Flip a byte in the first complete record and verify checksum failure. Run corresponding C KV test."
+    },
+    "actions": [
+      "append",
+      "sync",
+      "index",
+      "crash"
+    ]
+  },
+  "21-uncertain": {
+    "problem": {
+      "zh": "任务服务为什么无法只用本地事务保证打印机恰好执行一次？",
+      "en": "Why can't a local transaction alone ensure a printer performs exactly once?"
+    },
+    "steps": [
+      {
+        "title": {
+          "zh": "提交与执行是不同事实",
+          "en": "Submission and execution differ"
+        },
+        "text": {
+          "zh": "客户端提交文档后，服务器先验证 ID、长度、身份，再持久化 spool。accepted 可以表示任务进入可靠队列，但不是设备完成。HTTP 成功、IPP 成功、作业完成分别判断。",
+          "en": "After submit the service validates ID, size and identity, then persists spool. Accepted can mean durably queued, not device completed. HTTP success, IPP success and job completion differ."
+        },
+        "code": "persist(job_id, QUEUED); /* ack only after required sync */",
+        "observation": {
+          "zh": "已接受任务重启后仍应可查询。",
+          "en": "Accepted jobs should remain queryable after restart."
+        }
+      },
+      {
+        "title": {
+          "zh": "领取与发送之间的状态",
+          "en": "State between claim and send"
+        },
+        "text": {
+          "zh": "worker 原子领取任务，持久记录 attempt ID 和 running，再发送到远端。若在发送前崩溃，可按确定未执行的证据重新排队；发送后不能单凭本地状态判断远端结果。",
+          "en": "Worker claims atomically, persists attempt ID/running, then sends. Before send, evidence of nonexecution can allow retry; after send local state alone cannot prove remote outcome."
+        },
+        "code": "claim(job_id);\npersist_attempt(job_id, attempt_id);",
+        "observation": {
+          "zh": "持久状态必须在副作用前准备。",
+          "en": "Prepare durable state before external effect."
+        }
+      },
+      {
+        "title": {
+          "zh": "故意丢失响应",
+          "en": "Deliberately lose the reply"
+        },
+        "text": {
+          "zh": "远端接受并写入任务，响应在网络丢失；此时本地超时与远端未执行在观测上可能无法区分。盲目重试可能多打印一份，直接 done 也可能丢任务。",
+          "en": "Remote accepts and stores a job but reply is lost; local timeout may be indistinguishable from remote nonexecution. Blind retry can duplicate output; blindly marking done may lose work."
+        },
+        "code": "persist(job_id, UNCERTAIN);",
+        "observation": {
+          "zh": "未知状态是必要的业务状态。",
+          "en": "Uncertainty is a necessary business state."
+        }
+      },
+      {
+        "title": {
+          "zh": "查询与幂等契约",
+          "en": "Lookup and idempotency contract"
+        },
+        "text": {
+          "zh": "使用稳定 job ID 查询远端。如果远端明确接受，协调本地状态；若权威确认不存在，按策略重试；无法确认则保留 uncertain。模拟服务按 ID 去重只证明该模拟协议，不代表真实打印设备。",
+          "en": "Query remote by stable ID. Reconcile if accepted, retry under policy if authoritatively absent, retain uncertainty otherwise. Mock remote dedup proves that protocol only, not actual printer behavior."
+        },
+        "code": "status = remote_lookup(job_id);\n/* reconcile only on authoritative result */",
+        "observation": {
+          "zh": "本地和远端一致需要跨系统协议。",
+          "en": "Cross-system consistency needs a cross-system protocol."
+        }
+      }
+    ],
+    "quiz": {
+      "question": {
+        "zh": "远端可能已执行，但响应超时且不支持查询或去重。安全策略是什么？",
+        "en": "Remote may have executed, reply times out, no lookup or dedup. Safe policy?"
+      },
+      "options": [
+        {
+          "zh": "无限重试直至响应",
+          "en": "Retry indefinitely"
+        },
+        {
+          "zh": "自动标记未执行",
+          "en": "Automatically mark not executed"
+        },
+        {
+          "zh": "保留不确定结果并协调，禁止无条件重试",
+          "en": "Preserve uncertainty and reconcile; no blind retries"
+        }
+      ],
+      "answer": 2,
+      "explanations": [
+        {
+          "zh": "可能产生重复物理副作用。",
+          "en": "May duplicate physical effects."
+        },
+        {
+          "zh": "没有未执行的证据。",
+          "en": "No evidence of nonexecution."
+        },
+        {
+          "zh": "正确。",
+          "en": "Correct."
+        }
+      ]
+    },
+    "lab": "python3 - <<'PY'\nremote={};local={'job':'running'}\nremote.setdefault('job','accepted') # reply deliberately lost\nlocal['job']='uncertain'\nif remote.get('job')=='accepted':local['job']='accepted'\nprint(local, 'remote effects',len(remote))\nPY",
+    "expected": {
+      "zh": "{'job': 'accepted'} remote effects 1；这里只是状态模型，真实故障实验见 spool 项目。",
+      "en": "{'job': 'accepted'} remote effects 1; state model only, real fault injection in spool project."
+    },
+    "variation": {
+      "zh": "运行综合任务项目的 --lose-reply，再 recover，检查持久远端记录数量。",
+      "en": "Run --lose-reply and recover in the spool project; check durable remote record count."
+    },
+    "actions": [
+      "submit",
+      "claim",
+      "send",
+      "query"
+    ]
+  }
+}

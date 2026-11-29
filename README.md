@@ -21,3 +21,7 @@ CI checks out the pinned [Archify](https://github.com/tt-a1i/archify) source int
 Browser acceptance and screenshot artifacts are available in Actions. The site is deployed to GitHub Pages after successful acceptance.
 
 The coverage matrix maps 216 substantive numbered top-level sections (excluding introductions and summaries), using the publisher contents. It is a learning-topic map, not a guarantee of line-by-line or exhaustive book coverage. Labs target POSIX/Linux; platform-specific observations are identified where applicable. Models simplify OS behavior. Projects are teaching implementations, not production services. No user data is sent to a server; learning state is stored locally.
+
+## Guided teaching
+
+Every chapter has an original guided deep lesson (82 steps in total), including code excerpts, observations, runnable isolated labs and choice-specific feedback. Selected mechanisms have synchronized deterministic snapshots; native Archify viewers remain available for independent exploration. Other topic units retain the original concise explanation and practice link and are not yet deep-guide equivalents.

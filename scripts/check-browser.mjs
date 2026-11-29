@@ -22,9 +22,10 @@ try {
     await page.waitForFunction(t=>document.querySelector('#main h1')?.textContent.trim()===t,u.title.zh,{timeout:10000});
   }
   console.log('All '+units.length+' unit routes render');
+  await page.evaluate(()=>location.hash='03');await page.locator('[data-quiz]').first().waitFor();assert(!(await page.locator('[data-quiz] .feedback').first().innerText()).includes('dup 新建'));
   await page.evaluate(()=>location.hash='03-offset');
   await page.waitForFunction(()=>location.hash==='#03-offset'&&document.querySelector('[data-wb="dup"]'));
-  await page.screenshot({path:'build/screenshots/02-unit-light.png'});
+  await page.locator('[data-step="1"]').click();assert(await page.locator('#guide-body').innerText().then(s=>s.includes('dup')));await page.locator('[data-guide-quiz] input').nth(2).check();assert(await page.locator('[data-guide-quiz] .feedback').innerText().then(s=>s.includes('正确')));await page.screenshot({path:'build/screenshots/02-unit-light.png'});
   await page.locator('[data-wb="dup"]').click();
   await page.locator('[data-wb="read"]').click();
   await page.locator('[data-wb="select"]').click();
