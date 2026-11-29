@@ -22,7 +22,8 @@
     "expected": {
       "zh": "unset、demo、当前真实 UID；修改 USER 不修改 UID。",
       "en": "unset, demo, current real UID; USER does not change UID."
-    }
+    },
+    "lang": "shell"
   },
   "01-namespace": {
     "scenario": {
@@ -47,7 +48,8 @@
     "expected": {
       "zh": "alias 保持内容，symbolic 悬空；符号链接自身 inode 独立。",
       "en": "Alias retains content, symbolic dangles; symlink inode is distinct."
-    }
+    },
+    "lang": "shell"
   },
   "01-streams": {
     "scenario": {
@@ -72,7 +74,8 @@
     "expected": {
       "zh": "one 含 out/err；two 仅 out；第二条 err 显示在原 stdout。",
       "en": "one has out/err; two has out only; second err goes to original stdout."
-    }
+    },
+    "lang": "shell"
   },
   "01-errors": {
     "scenario": {
@@ -97,7 +100,8 @@
     "expected": {
       "zh": "fd 0 合法；pthread 错误应由返回值解释。",
       "en": "fd0 is valid; pthread error is interpreted from its return value."
-    }
+    },
+    "lang": "c"
   },
   "01-signals": {
     "scenario": {
@@ -122,7 +126,8 @@
     "expected": {
       "zh": "kill 成功只表示信号请求成功；wait 观察实际终止。",
       "en": "kill success means signaling succeeded; wait observes actual termination."
-    }
+    },
+    "lang": "shell"
   },
   "01-time": {
     "scenario": {
@@ -147,7 +152,8 @@
     "expected": {
       "zh": "sleep 的 CPU 时间远小于 elapsed；计算两者更接近，受调度影响。",
       "en": "Sleep uses far less CPU than elapsed; compute is closer, subject to scheduling."
-    }
+    },
+    "lang": "shell"
   },
   "02-standards": {
     "scenario": {
@@ -172,7 +178,8 @@
     "expected": {
       "zh": "能说明共同契约与平台实现的差别，而非仅能编译。",
       "en": "Explain common contract versus platform implementation, not just compilation."
-    }
+    },
+    "lang": "shell"
   },
   "02-families": {
     "scenario": {
@@ -197,7 +204,8 @@
     "expected": {
       "zh": "标准与扩展选项不同；用支持的字段和适配器。",
       "en": "Standard and extended flags differ; use supported fields and adapters."
-    }
+    },
+    "lang": "shell"
   },
   "02-indeterminate": {
     "scenario": {
@@ -222,7 +230,8 @@
     "expected": {
       "zh": "有界增长且检查溢出/分配失败，不依赖无意义的固定限制。",
       "en": "Bounded growth with overflow/allocation checks, not a meaningless fixed limit."
-    }
+    },
+    "lang": "c"
   },
   "02-feature": {
     "scenario": {
@@ -247,7 +256,8 @@
     "expected": {
       "zh": "不支持可尝试等价后端，权限和参数错误应按契约报告。",
       "en": "Unsupported may allow equivalent backend; permission/argument errors should be reported."
-    }
+    },
+    "lang": "c"
   },
   "02-types": {
     "scenario": {
@@ -272,7 +282,8 @@
     "expected": {
       "zh": "-1 是错误；转换后非负大值，不能作为实际长度。",
       "en": "-1 is error; converted large unsigned value is not a length."
-    }
+    },
+    "lang": "c"
   },
   "02-portable": {
     "scenario": {
@@ -297,7 +308,8 @@
     "expected": {
       "zh": "非阻塞读取至 EAGAIN，或显式保留并调度剩余工作。",
       "en": "Drain to EAGAIN or explicitly retain/reschedule remaining work."
-    }
+    },
+    "lang": "c"
   },
   "03-open": {
     "scenario": {
@@ -322,7 +334,8 @@
     "expected": {
       "zh": "第二次 EEXIST，不会覆盖第一次结果。",
       "en": "Second gets EEXIST without overwriting first result."
-    }
+    },
+    "lang": "c"
   },
   "03-transfer": {
     "scenario": {
@@ -347,7 +360,8 @@
     "expected": {
       "zh": "游标只在正传输时推进；不会重复4个已写字节。",
       "en": "Cursor advances only on positive transfer; no duplicate bytes."
-    }
+    },
+    "lang": "c"
   },
   "03-atomic": {
     "scenario": {
@@ -372,7 +386,8 @@
     "expected": {
       "zh": "独立 seek 组合可能覆盖；原子追加避免该位置竞态，不保证多次写原子。",
       "en": "Separate seek can overwrite; atomic append fixes that race, not multiwrite atomicity."
-    }
+    },
+    "lang": "c"
   },
   "03-durability": {
     "scenario": {
@@ -397,7 +412,8 @@
     "expected": {
       "zh": "可见性、文件数据同步、目录项同步分别观察；模型不是硬件掉电证明。",
       "en": "Observe visibility, file data sync and name sync separately; model isn't power-loss proof."
-    }
+    },
+    "lang": "c"
   },
   "03-controls": {
     "scenario": {
@@ -422,7 +438,8 @@
     "expected": {
       "zh": "阻塞属性共享，继承属性独立。",
       "en": "Blocking status shared; inheritable attribute independent."
-    }
+    },
+    "lang": "c"
   },
   "03-efficiency": {
     "scenario": {
@@ -447,7 +464,8 @@
     "expected": {
       "zh": "大缓冲通常减少调用次数；实际吞吐随环境变化。",
       "en": "Larger buffers usually reduce calls; throughput varies."
-    }
+    },
+    "lang": "shell"
   },
   "04-metadata": {
     "scenario": {
@@ -472,7 +490,8 @@
     "expected": {
       "zh": "stat 看到目标，lstat 看到链接；fstat 不重新查找路径。",
       "en": "stat sees target, lstat link; fstat doesn't re-resolve."
-    }
+    },
+    "lang": "c"
   },
   "04-permissions": {
     "scenario": {
@@ -497,7 +516,8 @@
     "expected": {
       "zh": "若目标允许读取，cat 成功而列名失败；特权身份/ACL 可能改变结果。",
       "en": "If target readable, cat succeeds while listing fails; privileges/ACL may change result."
-    }
+    },
+    "lang": "shell"
   },
   "04-filesystem": {
     "scenario": {
@@ -522,7 +542,8 @@
     "expected": {
       "zh": "开头为零；逻辑约1MiB，支持稀疏时实际分配显著更小。",
       "en": "Leading zeros; ~1 MiB logical, much smaller allocation if sparse supported."
-    }
+    },
+    "lang": "shell"
   },
   "04-times": {
     "scenario": {
@@ -547,7 +568,8 @@
     "expected": {
       "zh": "mtime 可手工改；ctime 反映状态变化且依分辨率。",
       "en": "mtime can be set; ctime reflects status change subject to resolution."
-    }
+    },
+    "lang": "shell"
   },
   "04-directories": {
     "scenario": {
@@ -572,7 +594,8 @@
     "expected": {
       "zh": "目标仍从 dirfd 解析，不从新 cwd。",
       "en": "Lookup still starts at dirfd, not new cwd."
-    }
+    },
+    "lang": "c"
   },
   "04-devices": {
     "scenario": {
@@ -597,7 +620,8 @@
     "expected": {
       "zh": "/dev/zero 产生四个零值字节，/dev/null 立即 EOF。",
       "en": "/dev/zero provides four zero bytes; /dev/null EOF."
-    }
+    },
+    "lang": "shell"
   },
   "04-ownership": {
     "scenario": {
@@ -622,7 +646,8 @@
     "expected": {
       "zh": "链接和目标是两个对象；实际变更受系统权限限制。",
       "en": "Link and target are separate objects; mutation is privilege-dependent."
-    }
+    },
+    "lang": "shell"
   },
   "05-file": {
     "scenario": {
@@ -647,7 +672,8 @@
     "expected": {
       "zh": "成功由 FILE 接管；失败仍由调用方管理原 fd。",
       "en": "Success transfers ownership to FILE; on failure caller retains fd."
-    }
+    },
+    "lang": "c"
   },
   "05-character": {
     "scenario": {
@@ -672,7 +698,8 @@
     "expected": {
       "zh": "EOF 在 int 中判定，NUL 不等于流结束。",
       "en": "Check EOF in int; NUL is not stream end."
-    }
+    },
+    "lang": "c"
   },
   "05-binary": {
     "scenario": {
@@ -697,7 +724,8 @@
     "expected": {
       "zh": "只3个完整元素；应按协议处理尾部而非当作完整记录。",
       "en": "Only three complete elements; handle tail per protocol."
-    }
+    },
+    "lang": "c"
   },
   "05-position": {
     "scenario": {
@@ -706,15 +734,15 @@
     },
     "reasoning": [
       {
-        "zh": "libc 可能一次从底层预读一大块，FILE 只消费首行；OFD 的物理偏移已移动到预读末尾。ftell 反映流逻辑位置。",
-        "en": "libc may read ahead a block, FILE consumes only first line; OFD offset is at read-ahead end. ftell reflects logical stream position."
+        "zh": "libc 可能一次预读一大块，FILE 只消费首行；底层 OFD 的文件偏移可能已经推进。ftell 反映流的逻辑位置。未遵守 active-handle 规则时行为未定义，不能保证直接 read 的具体结果。",
+        "en": "libc may read ahead a block while FILE consumes one line, advancing the OFD position. ftell reflects the stream position. Uncoordinated handle use is undefined; a particular raw read result is not guaranteed."
       },
       {
         "zh": "混合 stdio 和 raw fd 必须遵守 active-handle 同步契约；最简单是选一种层。更新流读写切换也需定位或刷新满足规则。",
         "en": "Mixing stdio/raw requires active-handle synchronization; simplest use one layer. Update-stream direction changes also require proper positioning/flushing."
       }
     ],
-    "code": "off_t logical=ftello(fp);\noff_t raw=lseek(fileno(fp),0,SEEK_CUR);",
+    "code": "off_t logical = ftello(fp);\n/* On Linux, inspect /proc/self/fdinfo/<fd> for pos. */\n/* Do not switch active handles without synchronization. */",
     "task": {
       "zh": "读取第一行后对比两个位置；不要把观察差异当所有实现都相同。",
       "en": "Compare positions after first line; do not assume every implementation matches."
@@ -722,7 +750,8 @@
     "expected": {
       "zh": "可能 raw>logical，因为预读；应继续用流接口。",
       "en": "raw may exceed logical due to read-ahead; continue using stream API."
-    }
+    },
+    "lang": "c"
   },
   "05-format": {
     "scenario": {
@@ -747,7 +776,8 @@
     "expected": {
       "zh": "返回9，最多7个内容字符及 NUL；需要扩容或明确截断。",
       "en": "Return 9, at most seven content chars plus NUL; resize or report truncation."
-    }
+    },
+    "lang": "c"
   },
   "05-temp": {
     "scenario": {
@@ -772,7 +802,8 @@
     "expected": {
       "zh": "名称不同、句柄有效；unlink 后仍可通过已打开 fd 使用。",
       "en": "Distinct names/valid handles; existing fd survives unlink."
-    }
+    },
+    "lang": "c"
   },
   "06-passwd": {
     "scenario": {
@@ -797,7 +828,8 @@
     "expected": {
       "zh": "查询记录与 live credentials 是不同数据。",
       "en": "Lookup record and live credentials are different."
-    }
+    },
+    "lang": "shell"
   },
   "06-groups": {
     "scenario": {
@@ -822,7 +854,8 @@
     "expected": {
       "zh": "组数据库与进程当前组列表可不一致。",
       "en": "Database and live group list can differ."
-    }
+    },
+    "lang": "shell"
   },
   "06-reentrant": {
     "scenario": {
@@ -847,7 +880,8 @@
     "expected": {
       "zh": "字段依赖 caller buffer，需保持缓冲寿命或复制。",
       "en": "Fields depend on caller buffer lifetime or need copying."
-    }
+    },
+    "lang": "c"
   },
   "06-accounting": {
     "scenario": {
@@ -872,7 +906,8 @@
     "expected": {
       "zh": "无登录记录并不等于无进程或异常。",
       "en": "No login records does not imply no processes or wrongdoing."
-    }
+    },
+    "lang": "shell"
   },
   "06-host": {
     "scenario": {
@@ -897,7 +932,8 @@
     "expected": {
       "zh": "节点名可不同且共用内核，不是身份认证。",
       "en": "Nodes can differ while sharing kernel; hostname is not authentication."
-    }
+    },
+    "lang": "shell"
   },
   "06-clock": {
     "scenario": {
@@ -922,7 +958,8 @@
     "expected": {
       "zh": "约0.6秒，且需考虑当前处理开销。",
       "en": "About 0.6s, less current processing overhead."
-    }
+    },
+    "lang": "c"
   },
   "06-services": {
     "scenario": {
@@ -947,7 +984,8 @@
     "expected": {
       "zh": "解析成功不证明监听存在。",
       "en": "Resolution does not prove listener exists."
-    }
+    },
+    "lang": "shell"
   },
   "07-startup": {
     "scenario": {
@@ -972,7 +1010,8 @@
     "expected": {
       "zh": "动态装载在 main 前完成必要准备；映射不等于全部驻留。",
       "en": "Necessary loading precedes main; mapping isn't full residency."
-    }
+    },
+    "lang": "shell"
   },
   "07-exit": {
     "scenario": {
@@ -997,7 +1036,8 @@
     "expected": {
       "zh": "未刷新父缓冲只应由父刷新一次。",
       "en": "Parent pending buffer should be flushed once by parent."
-    }
+    },
+    "lang": "c"
   },
   "07-environment": {
     "scenario": {
@@ -1022,7 +1062,8 @@
     "expected": {
       "zh": "子环境由启动时配置决定，后续跨进程修改需 IPC。",
       "en": "Child gets startup environment; later cross-process update needs IPC."
-    }
+    },
+    "lang": "shell"
   },
   "07-jumps": {
     "scenario": {
@@ -1047,7 +1088,8 @@
     "expected": {
       "zh": "显式清理或普通错误返回比跨任意资源跳转更可靠。",
       "en": "Explicit cleanup/ordinary errors are safer than jumping across resources."
-    }
+    },
+    "lang": "c"
   },
   "07-limits": {
     "scenario": {
@@ -1072,7 +1114,8 @@
     "expected": {
       "zh": "资源限制属于进程及继承链；子修改不反向改变父。",
       "en": "Limits are process/inheritance scoped; child change doesn't affect parent."
-    }
+    },
+    "lang": "shell"
   },
   "07-maps": {
     "scenario": {
@@ -1097,6 +1140,7 @@
     "expected": {
       "zh": "触页通常增加驻留，但具体数值取决于实现/采样。",
       "en": "Touching generally increases residency; exact values vary."
-    }
+    },
+    "lang": "shell"
   }
 }

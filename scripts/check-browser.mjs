@@ -9,7 +9,7 @@ try {
   for(let i=0;i<100;i++){try {if((await fetch('http://127.0.0.1:8765/')).ok)break;}catch{}await new Promise(r=>setTimeout(r,100));}
   const base='http://127.0.0.1:8765/';
   browser=await chromium.launch({channel:'chrome',args:['--no-sandbox']});
-  const page=await browser.newPage({viewport:{width:1440,height:960}});
+  const page=await browser.newPage({viewport:{width:1440,height:960},permissions:['clipboard-read','clipboard-write']});
   const errors=[];
   page.on('pageerror',e=>{errors.push(e.message);console.error('PAGEERROR',e.stack)});page.on('console',m=>{if(m.type()==='error')console.error('BROWSER',m.text())});page.on('response',r=>{if(r.status()>=400)console.error('HTTP',r.status(),r.url())});
   await page.goto(base);
@@ -30,7 +30,7 @@ try {
   await page.evaluate(()=>location.hash='03');await page.locator('[data-quiz]').first().waitFor();assert.equal(await page.locator('[data-quiz] .feedback').first().innerText(),'选择答案后查看解析。');
   await page.evaluate(()=>location.hash='03-offset');
   await page.waitForFunction(()=>location.hash==='#03-offset'&&document.querySelector('[data-wb="dup"]'));
-  await page.locator('[data-step="1"]').click();assert(await page.locator('#guide-body .syn-type').count()>0);assert(await page.locator('#guide-body .syn-function').count()>0);assert.equal(await page.locator('#guide-body code.syntax').textContent(),guides['03-offset'].steps[1].code);await page.locator('#guide-body .code-block').screenshot({path:'build/screenshots/13-syntax.png',style:'.masthead { visibility:hidden }'});assert(await page.locator('#guide-body').innerText().then(s=>s.includes('dup')));await page.locator('[data-guide-quiz] input').nth(2).check();assert(await page.locator('[data-guide-quiz] .feedback').innerText().then(s=>s.includes('正确')));await page.locator('[data-guided]').screenshot({path:'build/screenshots/05-guided.png',style:'.masthead { visibility:hidden }'});await page.evaluate(()=>window.scrollTo(0,0));await page.screenshot({path:'build/screenshots/02-unit-light.png'});
+  await page.locator('[data-step="1"]').click();assert(await page.locator('#guide-body .syn-type').count()>0);assert(await page.locator('#guide-body .syn-function').count()>0);assert.equal(await page.locator('#guide-body code.syntax').textContent(),guides['03-offset'].steps[1].code);await page.locator('#guide-body [data-copy]').click();assert.equal(await page.evaluate(()=>navigator.clipboard.readText()),guides['03-offset'].steps[1].code);await page.locator('[data-step="2"]').click();await page.locator('#guide-body [data-copy]').click();assert.equal(await page.evaluate(()=>navigator.clipboard.readText()),guides['03-offset'].steps[2].code);await page.locator('[data-step="1"]').click();await page.locator('#guide-body .code-block').screenshot({path:'build/screenshots/13-syntax.png',style:'.masthead { visibility:hidden }'});assert(await page.locator('#guide-body').innerText().then(s=>s.includes('dup')));await page.locator('[data-guide-quiz] input').nth(2).check();assert(await page.locator('[data-guide-quiz] .feedback').innerText().then(s=>s.includes('正确')));await page.locator('[data-guided]').screenshot({path:'build/screenshots/05-guided.png',style:'.masthead { visibility:hidden }'});await page.evaluate(()=>window.scrollTo(0,0));await page.screenshot({path:'build/screenshots/02-unit-light.png'});
   await page.locator('#mechanism-map').scrollIntoViewIfNeeded();
   await page.locator('[data-map-node="fd4"]').click();
   assert.equal(await page.locator('[data-map-node="fd4"]').getAttribute('aria-pressed'),'true');

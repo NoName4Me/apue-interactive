@@ -251,5 +251,115 @@
       "zh": "对照 RFC 8010 与 8011 增加 requested-attributes，解释为何这不是完整网络打印客户端。",
       "en": "Compare RFC 8010/8011 and add requested-attributes; explain why this is not a complete network printing client."
     }
+  },
+  "04-directories": {
+    "command": "python3 - <<'PY'\nimport os\nos.mkdir('a'); os.mkdir('b')\nwith open('a/item','w') as f: f.write('A')\nwith open('b/item','w') as f: f.write('B')\nd=os.open('a',os.O_RDONLY|os.O_DIRECTORY)\ntry:\n    os.chdir('b')\n    with open('item') as f: assert f.read()=='B'\n    fd=os.open('item',os.O_RDONLY,dir_fd=d)\n    try: assert os.read(fd,1)==b'A'\n    finally: os.close(fd)\nfinally: os.close(d)\nprint('PASS dirfd survives cwd change')\nPY",
+    "expected": {
+      "zh": "普通相对路径读到 B，dirfd 相对路径仍读到 A。",
+      "en": "Normal relative lookup reads B; dirfd-relative lookup still reads A."
+    },
+    "variation": {
+      "zh": "尝试从 dirfd 解析 ../b/item，说明 openat 不自动构成沙箱。",
+      "en": "Try ../b/item relative to dirfd; explain why openat alone is not a sandbox."
+    }
+  },
+  "05-temp": {
+    "command": "python3 - <<'PY'\nimport os,tempfile\na,pa=tempfile.mkstemp(dir='.')\nb,pb=tempfile.mkstemp(dir='.')\ntry:\n    assert pa!=pb\n    os.write(a,b'X');os.unlink(pa)\n    assert not os.path.exists(pa)\n    assert os.pread(a,1,0)==b'X'\nfinally:\n    os.close(a);os.close(b)\n    if os.path.exists(pa):os.unlink(pa)\n    os.unlink(pb)\nprint('PASS exclusive temp creation and name lifetime')\nPY",
+    "expected": {
+      "zh": "两个不同的临时名字对应独占创建的打开句柄；删除名字后已有引用仍可读。",
+      "en": "Two exclusive temp creations have distinct names; an existing reference remains readable after unlink."
+    },
+    "variation": {
+      "zh": "比较只生成名字与独占创建的竞态窗口。",
+      "en": "Compare name generation alone with exclusive creation."
+    }
+  },
+  "08-exec": {
+    "command": "python3 - <<'PY'\nimport os,sys,errno\ndef launch(path,args):\n    r,w=os.pipe()\n    assert not os.get_inheritable(w)\n    p=os.fork()\n    if p==0:\n        os.close(r)\n        try: os.execv(path,args)\n        except OSError as e:\n            os.write(w,str(e.errno).encode())\n            os._exit(127)\n    os.close(w)\n    try:\n        data=b''\n        while True:\n            block=os.read(r,32)\n            if not block:break\n            data+=block\n    finally:os.close(r)\n    _,status=os.waitpid(p,0)\n    return data,os.waitstatus_to_exitcode(status)\nassert launch('/does-not-exist-apue',['missing'])==(str(errno.ENOENT).encode(),127)\nassert launch(sys.executable,[sys.executable,'-c','raise SystemExit(127)'])==(b'',127)\nprint('PASS exec failure differs from exit 127')\nPY",
+    "expected": {
+      "zh": "两次退出码都为127，但只有 exec 失败返回 ENOENT；成功 exec 关闭 CLOEXEC 管道写端。",
+      "en": "Both exit 127, but only failed exec sends ENOENT; successful exec closes the CLOEXEC writer."
+    },
+    "variation": {
+      "zh": "解释子进程在写出错误前被杀死时，EOF 为何不能单独证明 exec 成功。",
+      "en": "Explain why EOF alone cannot prove successful exec if the child dies before reporting its error."
+    }
+  },
+  "08-races": {
+    "command": "python3 - <<'PY'\nimport os\nfor success in (True,False):\n    r,w=os.pipe();p=os.fork()\n    if p==0:\n        os.close(r)\n        if success:os.write(w,b'R')\n        os.close(w);os._exit(0 if success else 1)\n    os.close(w)\n    try: token=os.read(r,1)\n    finally:os.close(r)\n    _,st=os.waitpid(p,0)\n    assert token==(b'R' if success else b'')\n    assert os.waitstatus_to_exitcode(st)==(0 if success else 1)\nprint('PASS readiness token vs child failure EOF')\nPY",
+    "expected": {
+      "zh": "有效令牌确认初始化完成；子进程未发送令牌即退出时，父进程读到 EOF。",
+      "en": "A valid token confirms initialization; a child exiting without a token produces EOF."
+    },
+    "variation": {
+      "zh": "父进程如果保留自身写端，分析失败路径为何不能观察到 EOF。",
+      "en": "Explain why retaining the parent's writer prevents EOF on the failure path."
+    }
+  },
+  "13-singleton": {
+    "command": "python3 - <<'PY'\nimport os,fcntl,errno\na=os.open('service.lock',os.O_CREAT|os.O_RDWR,0o600)\nfcntl.lockf(a,fcntl.LOCK_EX|fcntl.LOCK_NB)\np=os.fork()\nif p==0:\n    try:\n        b=os.open('service.lock',os.O_RDWR)\n        try:fcntl.lockf(b,fcntl.LOCK_EX|fcntl.LOCK_NB)\n        except OSError as e:\n            if e.errno not in (errno.EAGAIN,errno.EACCES):os._exit(2)\n        else:os._exit(1)\n        finally:os.close(b)\n    except BaseException:os._exit(3)\n    os._exit(0)\nassert os.waitpid(p,0)[1]==0\nos.close(a)\nb=os.open('service.lock',os.O_RDWR)\nfcntl.lockf(b,fcntl.LOCK_EX|fcntl.LOCK_NB);os.close(b)\nassert os.path.exists('service.lock')\nprint('PASS singleton lock, persistent name, takeover')\nPY",
+    "expected": {
+      "zh": "父持锁时子竞争失败；父释放后新句柄可获取锁，即便锁文件名字一直存在。",
+      "en": "Child contention fails while parent holds lock; a new handle acquires after release even though name persists."
+    },
+    "variation": {
+      "zh": "解释为什么删除锁文件再创建同名文件会破坏单实例保证。",
+      "en": "Explain why unlink/recreate can break the singleton guarantee."
+    }
+  },
+  "14-select": {
+    "command": "cat > lab.c <<'EOF'\n#include <assert.h>\n#include <stdio.h>\n#include <sys/select.h>\n#include <unistd.h>\nint main(void){\n    int a[2],b[2];assert(pipe(a)==0 && pipe(b)==0);\n    fd_set master,ready; FD_ZERO(&master);\n    assert(a[0]<FD_SETSIZE && b[0]<FD_SETSIZE);\n    FD_SET(a[0],&master);FD_SET(b[0],&master);\n    int nfds=(a[0]>b[0]?a[0]:b[0])+1;\n    assert(write(a[1],\"A\",1)==1);\n    ready=master;struct timeval t={0,0};\n    assert(select(nfds,&ready,NULL,NULL,&t)==1);\n    assert(FD_ISSET(a[0],&ready)&&!FD_ISSET(b[0],&ready));\n    char ch;assert(read(a[0],&ch,1)==1);\n    assert(write(b[1],\"B\",1)==1);\n    t=(struct timeval){0,0};\n    assert(select(nfds,&ready,NULL,NULL,&t)==0);\n    ready=master;t=(struct timeval){0,0};\n    assert(select(nfds,&ready,NULL,NULL,&t)==1 && FD_ISSET(b[0],&ready));\n    close(a[0]);close(a[1]);close(b[0]);close(b[1]);puts(\"PASS select mutates fd_set\");\n    return 0;\n}\nEOF\ncc -std=c11 -D_POSIX_C_SOURCE=200809L -Wall -Wextra -Werror -pthread lab.c -o lab\n./lab",
+    "expected": {
+      "zh": "第一次 select 清除了未就绪的 B；直接重用集合会漏掉 B 后续事件，恢复 master 后能发现。",
+      "en": "First select removes unready B; reusing the set misses its later event, while restoring master finds it."
+    },
+    "variation": {
+      "zh": "将两端同时写入，观察返回值为两个就绪位而不是消息个数。",
+      "en": "Write to both pipes and observe ready descriptor count, not message count."
+    }
+  },
+  "15-semaphores": {
+    "command": "cat > lab.c <<'EOF'\n#include <assert.h>\n#include <errno.h>\n#include <fcntl.h>\n#include <semaphore.h>\n#include <stdio.h>\n#include <unistd.h>\nint main(void){\n    char name[64];snprintf(name,sizeof name,\"/apue-lab-%ld\",(long)getpid());\n    sem_t *s=sem_open(name,O_CREAT|O_EXCL,0600,1);assert(s!=SEM_FAILED);\n    assert(sem_unlink(name)==0);\n    assert(sem_wait(s)==0);\n    errno=0;assert(sem_trywait(s)==-1 && errno==EAGAIN);\n    assert(sem_post(s)==0);assert(sem_trywait(s)==0);\n    assert(sem_close(s)==0);puts(\"PASS named semaphore permits\");return 0;\n}\nEOF\ncc -std=c11 -D_POSIX_C_SOURCE=200809L -Wall -Wextra -Werror -pthread lab.c -o lab\n./lab",
+    "expected": {
+      "zh": "初始许可1，取得后第二次非阻塞等待返回 EAGAIN；post 后再次取得。提前 unlink 名字不影响已打开对象。",
+      "en": "One initial permit; second nonblocking acquisition gets EAGAIN; post permits acquisition again. Early unlink does not invalidate open object."
+    },
+    "variation": {
+      "zh": "将初始值设为2并预测第几次 trywait 会失败。",
+      "en": "Set initial value to two and predict which trywait fails."
+    }
+  },
+  "16-connect": {
+    "command": "python3 - <<'PY'\nimport socket,select,errno\nwith socket.socket() as listener:\n    listener.bind(('127.0.0.1',0));listener.listen(1);listener.settimeout(2)\n    with socket.socket() as s:\n        s.setblocking(False)\n        rc=s.connect_ex(listener.getsockname())\n        assert rc in (0,errno.EINPROGRESS,errno.EWOULDBLOCK)\n        assert select.select([], [s], [], 2)[1]\n        assert s.getsockopt(socket.SOL_SOCKET,socket.SO_ERROR)==0\n        conn,_=listener.accept()\n        with conn: assert conn.getpeername()==s.getsockname()\nprint('PASS nonblocking connect checks SO_ERROR')\nPY",
+    "expected": {
+      "zh": "非阻塞 connect 后出现可写，再读取 SO_ERROR=0 才确认成功。",
+      "en": "After nonblocking connect becomes writable, SO_ERROR=0 confirms success."
+    },
+    "variation": {
+      "zh": "分析 connect 到拒绝连接的本机端口时，为何也可能出现可写；不要依赖固定空闲端口。",
+      "en": "Explain why a refused local connection can also be writable; don't rely on a fixed unused port."
+    }
+  },
+  "17-ancillary": {
+    "command": "python3 - <<'PY'\nimport socket,os,array\nwith open('demo','w+b') as f:\n    f.write(b'AB');f.flush();f.seek(0)\n    a,b=socket.socketpair()\n    try:\n        fds=array.array('i',[f.fileno(),f.fileno()])\n        a.sendmsg([b'X'],[(socket.SOL_SOCKET,socket.SCM_RIGHTS,fds)])\n        payload,anc,flags,_=b.recvmsg(1,socket.CMSG_SPACE(2*fds.itemsize))\n        received=[]\n        for level,kind,data in anc:\n            if level==socket.SOL_SOCKET and kind==socket.SCM_RIGHTS:\n                ints=array.array('i');ints.frombytes(data[:len(data)//fds.itemsize*fds.itemsize])\n                received.extend(ints)\n        try:\n            assert payload==b'X' and not flags&socket.MSG_CTRUNC and len(received)==2\n            assert os.read(received[0],1)==b'A' and os.read(received[1],1)==b'B'\n            # Protocol expected one descriptor. Reject and close both.\n        finally:\n            for fd in received:os.close(fd)\n    finally:a.close();b.close()\nprint('PASS received two descriptors, rejected count, closed both')\nPY",
+    "expected": {
+      "zh": "控制消息可交付多个独立 fd，仍可能共享 OFD 偏移；单句柄协议必须拒绝额外句柄并释放。",
+      "en": "Ancillary data may deliver multiple independent fds sharing OFD offset; a one-fd protocol rejects and closes extras."
+    },
+    "variation": {
+      "zh": "设计控制缓冲截断时的清理路径，区分已经交付的 fd 与被内核丢弃的引用。",
+      "en": "Design cleanup for truncated control data, distinguishing delivered fds from references discarded by the kernel."
+    }
+  },
+  "19-allocate": {
+    "command": "python3 - <<'PY'\nimport os,pty,termios\nm,s=pty.openpty()\ntry:\n    assert os.isatty(s) and os.ttyname(s)\n    a=termios.tcgetattr(s)\n    assert len(a)==7\n    print('PASS pty master/slave',os.ttyname(s))\nfinally:os.close(m);os.close(s)\nPY",
+    "expected": {
+      "zh": "master/slave 是不同端点；slave 的终端属性可查询。",
+      "en": "Master and slave are distinct endpoints; slave terminal attributes are queryable."
+    },
+    "variation": {
+      "zh": "解释 isatty 并不能证明此 slave 是调用者的控制终端。",
+      "en": "Explain why isatty does not prove the slave is the caller's controlling terminal."
+    }
   }
 }

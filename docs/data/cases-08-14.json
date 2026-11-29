@@ -22,7 +22,8 @@
     "expected": {
       "zh": "可探测目标/权限相关可发送性，不证明目标是原服务或健康。",
       "en": "Can probe signalability, not original identity or health."
-    }
+    },
+    "lang": "shell"
   },
   "08-exec": {
     "scenario": {
@@ -35,8 +36,8 @@
         "en": "Successful exec replaces image without return and retains PID; failure returns -1. A successfully launched program may itself exit 127."
       },
       {
-        "zh": "父子通过 CLOEXEC 错误管道传 errno：成功 exec 自动关闭写端，父观察 EOF；失败写错误再 _exit。还需 waitpid 获取后续退出状态。",
-        "en": "Use CLOEXEC error pipe: successful exec closes writer, parent observes EOF; failure writes errno then _exit. waitpid separately observes eventual status."
+        "zh": "父子通过 CLOEXEC 错误管道传 errno：成功 exec 自动关闭写端，父观察 EOF；失败写错误再 _exit。还需 waitpid 获取后续退出状态。 若子进程在写出 errno 前异常终止，EOF 仍可能出现；启动协议必须结合退出状态，不能把 EOF 当绝对成功证明。",
+        "en": "Use CLOEXEC error pipe: successful exec closes writer, parent observes EOF; failure writes errno then _exit. waitpid separately observes eventual status. If the child dies before reporting errno, EOF can still occur; combine it with exit status rather than treating EOF as absolute proof of exec success."
       }
     ],
     "code": "execve(path, argv, envp);\nint e=errno;\n/* write e to dedicated error pipe, then _exit */\n_exit(127);",
@@ -47,7 +48,8 @@
     "expected": {
       "zh": "启动失败与退出状态是两个不同事实。",
       "en": "Launch failure and program exit status are different facts."
-    }
+    },
+    "lang": "c"
   },
   "08-wait": {
     "scenario": {
@@ -72,7 +74,8 @@
     "expected": {
       "zh": "每个子状态需回收，不应依据信号数量决定次数。",
       "en": "Reap each child's status, not a count based on signals."
-    }
+    },
+    "lang": "c"
   },
   "08-races": {
     "scenario": {
@@ -97,7 +100,8 @@
     "expected": {
       "zh": "只有收到合法令牌才确认就绪；EOF/超时是独立失败。",
       "en": "Only valid token confirms readiness; EOF/timeout are separate failures."
-    }
+    },
+    "lang": "c"
   },
   "08-accounting": {
     "scenario": {
@@ -122,7 +126,8 @@
     "expected": {
       "zh": "CPU 与 elapsed 是不同指标，优先找证据而非盲目改优先级。",
       "en": "CPU and elapsed are distinct; diagnose before changing priority."
-    }
+    },
+    "lang": "shell"
   },
   "08-users": {
     "scenario": {
@@ -147,7 +152,8 @@
     "expected": {
       "zh": "登录名、当前真实 UID、名称映射、环境文本分别属于不同层。",
       "en": "Login name, live UID, account mapping and environment text are different layers."
-    }
+    },
+    "lang": "shell"
   },
   "08-interpreter": {
     "scenario": {
@@ -172,7 +178,8 @@
     "expected": {
       "zh": "直接执行失败，显式 sh 仍可解释兼容内容。",
       "en": "Direct exec fails; explicit sh may still interpret compatible content."
-    }
+    },
+    "lang": "shell"
   },
   "09-login": {
     "scenario": {
@@ -197,7 +204,8 @@
     "expected": {
       "zh": "PTY 可能改变字节和应用行为，不等于认证或隔离。",
       "en": "PTY may alter bytes and app behavior; not authentication or isolation."
-    }
+    },
+    "lang": "shell"
   },
   "09-groups": {
     "scenario": {
@@ -222,7 +230,8 @@
     "expected": {
       "zh": "PID=PGID 是组长标志；PPID 属于独立关系。",
       "en": "PID=PGID identifies leader; PPID is a separate relationship."
-    }
+    },
+    "lang": "shell"
   },
   "09-terminal": {
     "scenario": {
@@ -247,7 +256,8 @@
     "expected": {
       "zh": "后台读可能停止；前台后可继续读，Ctrl-C 发给前台组。",
       "en": "Background read may stop; foreground can read, Ctrl-C targets group."
-    }
+    },
+    "lang": "c"
   },
   "09-orphan": {
     "scenario": {
@@ -272,7 +282,8 @@
     "expected": {
       "zh": "& 不能保证生命周期和故障恢复。",
       "en": "& does not guarantee lifecycle or recovery."
-    }
+    },
+    "lang": "shell"
   },
   "09-pipeline": {
     "scenario": {
@@ -297,7 +308,8 @@
     "expected": {
       "zh": "只保留各段实际读写端；最后写引用关闭且排空才 EOF。",
       "en": "Keep actual ends only; EOF after final writer closes and drain."
-    }
+    },
+    "lang": "shell"
   },
   "09-inspection": {
     "scenario": {
@@ -322,7 +334,8 @@
     "expected": {
       "zh": "能够独立解释父、组、终端和状态，不以单一 PID 树代替作业模型。",
       "en": "Explain parent, group, tty and state separately."
-    }
+    },
+    "lang": "shell"
   },
   "10-delivery": {
     "scenario": {
@@ -347,7 +360,8 @@
     "expected": {
       "zh": "普通信号可合并为一个挂起标志。",
       "en": "Ordinary signals can coalesce to one pending flag."
-    }
+    },
+    "lang": "c"
   },
   "10-action": {
     "scenario": {
@@ -372,7 +386,8 @@
     "expected": {
       "zh": "不能，接口和等待条件各异。",
       "en": "No; APIs and wait conditions differ."
-    }
+    },
+    "lang": "c"
   },
   "10-async": {
     "scenario": {
@@ -397,7 +412,8 @@
     "expected": {
       "zh": "handler 保留最小安全通知，复杂工作在正常线程上下文。",
       "en": "Keep minimal safe notification in handler, complex work in normal context."
-    }
+    },
+    "lang": "c"
   },
   "10-send": {
     "scenario": {
@@ -422,7 +438,8 @@
     "expected": {
       "zh": "0 可能向整个当前组发送，包含调用者及同作业其他进程。",
       "en": "Zero may signal caller's entire group including caller/peers."
-    }
+    },
+    "lang": "shell"
   },
   "10-timers": {
     "scenario": {
@@ -447,7 +464,8 @@
     "expected": {
       "zh": "先等至多1秒，再处理 A；B 的 deadline 不重置。",
       "en": "Wait at most 1s for A; B's deadline unchanged."
-    }
+    },
+    "lang": "c"
   },
   "10-nonlocal": {
     "scenario": {
@@ -472,7 +490,8 @@
     "expected": {
       "zh": "不把任意信号跳转当通用崩溃恢复。",
       "en": "Do not treat arbitrary signal jumps as general crash recovery."
-    }
+    },
+    "lang": "c"
   },
   "10-restart": {
     "scenario": {
@@ -497,7 +516,8 @@
     "expected": {
       "zh": "共消费5字节，EINTR不消费，0是适用流的结束。",
       "en": "Consume five bytes, EINTR none, zero is stream end where applicable."
-    }
+    },
+    "lang": "c"
   },
   "11-threads": {
     "scenario": {
@@ -522,7 +542,8 @@
     "expected": {
       "zh": "仅 join 成功创建者，参数不在工作线程使用前失效。",
       "en": "Join only created workers; arguments live until use."
-    }
+    },
+    "lang": "c"
   },
   "11-termination": {
     "scenario": {
@@ -547,7 +568,8 @@
     "expected": {
       "zh": "栈地址错误；堆或 caller buffer 可用但需所有权协议。",
       "en": "Stack invalid; heap/caller buffer possible with ownership protocol."
-    }
+    },
+    "lang": "c"
   },
   "11-mutex": {
     "scenario": {
@@ -572,7 +594,8 @@
     "expected": {
       "zh": "分开可得 -40；完整临界区仅一个成功，余额30。",
       "en": "Split may yield -40; complete critical section only one succeeds, balance30."
-    }
+    },
+    "lang": "c"
   },
   "11-deadlock": {
     "scenario": {
@@ -597,7 +620,8 @@
     "expected": {
       "zh": "交叉序列有循环；统一顺序消除该循环。",
       "en": "Cross sequence cycles; common ordering eliminates that cycle."
-    }
+    },
+    "lang": "c"
   },
   "11-rwspin": {
     "scenario": {
@@ -622,7 +646,8 @@
     "expected": {
       "zh": "同时报告吞吐、尾延迟、CPU、写者等待，不凭比例判断。",
       "en": "Report throughput, tails, CPU and writer wait; don't decide solely by ratio."
-    }
+    },
+    "lang": "c"
   },
   "11-barrier": {
     "scenario": {
@@ -647,7 +672,8 @@
     "expected": {
       "zh": "若其他线程依赖汇总结果，汇总完成后需额外同步。",
       "en": "If peers depend on aggregate, synchronize again after it is complete."
-    }
+    },
+    "lang": "c"
   },
   "12-attrs": {
     "scenario": {
@@ -672,7 +698,8 @@
     "expected": {
       "zh": "并发和资源有界，创建失败有明确处理。",
       "en": "Bound concurrency/resources with explicit create-failure handling."
-    }
+    },
+    "lang": "c"
   },
   "12-mutexattrs": {
     "scenario": {
@@ -697,7 +724,8 @@
     "expected": {
       "zh": "需要版本/提交标志或其他证据，不能仅凭锁状态推断数据完整。",
       "en": "Need version/commit evidence, not lock state alone."
-    }
+    },
+    "lang": "c"
   },
   "12-syncattrs": {
     "scenario": {
@@ -722,7 +750,8 @@
     "expected": {
       "zh": "超时与状态改变可能竞争，持锁以谓词决定最终结果。",
       "en": "Timeout can race with state change; decide by predicate under lock."
-    }
+    },
+    "lang": "c"
   },
   "12-reentrancy": {
     "scenario": {
@@ -747,7 +776,8 @@
     "expected": {
       "zh": "仍不安全；TLS 不消除分配器重入风险。",
       "en": "Still unsafe; TLS does not remove allocator reentry risk."
-    }
+    },
+    "lang": "c"
   },
   "12-cancel": {
     "scenario": {
@@ -772,7 +802,8 @@
     "expected": {
       "zh": "唤醒等待、保存恢复状态、释放资源并 join。",
       "en": "Wake waiters, retain recovery state, release resources and join."
-    }
+    },
+    "lang": "c"
   },
   "12-io": {
     "scenario": {
@@ -797,7 +828,8 @@
     "expected": {
       "zh": "必须保证从借用到操作结束引用仍有效，不能只保证数字原子。",
       "en": "Retain a valid reference for entire use, not merely atomic number."
-    }
+    },
+    "lang": "c"
   },
   "13-daemon": {
     "scenario": {
@@ -822,7 +854,8 @@
     "expected": {
       "zh": "cwd、umask、身份、日志、fd 与生命周期需明确由谁管理。",
       "en": "Explicit ownership of cwd, umask, identity, logging, fds and lifetime."
-    }
+    },
+    "lang": "shell"
   },
   "13-logging": {
     "scenario": {
@@ -847,7 +880,8 @@
     "expected": {
       "zh": "有界日志和明确错误传播，不无限缓存或掩盖原错误。",
       "en": "Bound logging and propagate errors; no unbounded buffer or masked cause."
-    }
+    },
+    "lang": "c"
   },
   "13-singleton": {
     "scenario": {
@@ -872,7 +906,8 @@
     "expected": {
       "zh": "锁释放后可接管；文件是否存在不是决定因素。",
       "en": "Can acquire after lock release; file existence isn't decisive."
-    }
+    },
+    "lang": "c"
   },
   "13-conventions": {
     "scenario": {
@@ -897,7 +932,8 @@
     "expected": {
       "zh": "验证成功后才发布；失败不清空旧配置。",
       "en": "Publish only after validation; retain old on failure."
-    }
+    },
+    "lang": "c"
   },
   "13-server": {
     "scenario": {
@@ -922,7 +958,8 @@
     "expected": {
       "zh": "按明确策略拒绝/背压，不默认无界堆积。",
       "en": "Reject/backpressure by policy, not unbounded accumulation."
-    }
+    },
+    "lang": "c"
   },
   "13-supervision": {
     "scenario": {
@@ -947,7 +984,8 @@
     "expected": {
       "zh": "只 ready 接受新业务；draining 停止 intake，失败可诊断。",
       "en": "Only ready accepts intake; draining stops intake; failures diagnosable."
-    }
+    },
+    "lang": "c"
   },
   "14-nonblock": {
     "scenario": {
@@ -972,7 +1010,8 @@
     "expected": {
       "zh": "剩5字节，从偏移3继续，不重发已确认字节。",
       "en": "Five remain, resume at offset3 without replay."
-    }
+    },
+    "lang": "c"
   },
   "14-locking": {
     "scenario": {
@@ -997,7 +1036,8 @@
     "expected": {
       "zh": "B 与 A 冲突；C 不重叠可成功（无其他冲突时）。",
       "en": "B conflicts with A; C nonoverlapping can succeed absent other conflicts."
-    }
+    },
+    "lang": "c"
   },
   "14-select": {
     "scenario": {
@@ -1022,7 +1062,8 @@
     "expected": {
       "zh": "只剩第二个，其他连接不再被监视；必须恢复 master。",
       "en": "Only second remains; restore master to monitor all."
-    }
+    },
+    "lang": "c"
   },
   "14-aio": {
     "scenario": {
@@ -1047,7 +1088,8 @@
     "expected": {
       "zh": "仅完成确认后释放；取消请求不等于完成。",
       "en": "Release only after confirmed completion; cancel request isn't completion."
-    }
+    },
+    "lang": "c"
   },
   "14-vectors": {
     "scenario": {
@@ -1072,7 +1114,8 @@
     "expected": {
       "zh": "均无已确认字节进展；按契约处理停止、重试或等待。",
       "en": "No accepted progress; stop/retry/wait per contract."
-    }
+    },
+    "lang": "c"
   },
   "14-mmap": {
     "scenario": {
@@ -1097,6 +1140,7 @@
     "expected": {
       "zh": "私有映射 ZBC 而文件 ABC；共享写映射可更新文件页。",
       "en": "Private ZBC vs file ABC; shared write mapping can update file pages."
-    }
+    },
+    "lang": "shell"
   }
 }

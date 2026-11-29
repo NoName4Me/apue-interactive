@@ -22,7 +22,8 @@
     "expected": {
       "zh": "双方可同时阻塞；改为并行读写或有界请求响应。",
       "en": "Both may block; use concurrent I/O or bounded exchanges."
-    }
+    },
+    "lang": "c"
   },
   "15-fifo": {
     "scenario": {
@@ -47,7 +48,8 @@
     "expected": {
       "zh": "需对端出现；传输后写端关闭，读取排空结束。",
       "en": "Needs peer; closing writer and draining ends reading."
-    }
+    },
+    "lang": "shell"
   },
   "15-sysv": {
     "scenario": {
@@ -72,7 +74,8 @@
     "expected": {
       "zh": "不能仅凭 key 一致判断可安全复用。",
       "en": "Same key alone does not prove safe reuse."
-    }
+    },
+    "lang": "shell"
   },
   "15-semaphores": {
     "scenario": {
@@ -97,7 +100,8 @@
     "expected": {
       "zh": "第四个等待或 trywait 失败；数据恢复需额外协议。",
       "en": "Fourth waits or trywait fails; data recovery requires a separate protocol."
-    }
+    },
+    "lang": "c"
   },
   "15-shared": {
     "scenario": {
@@ -122,7 +126,8 @@
     "expected": {
       "zh": "A 0x1020，B 0x8020，数据逻辑位置相同。",
       "en": "A 0x1020, B 0x8020, same logical record."
-    }
+    },
+    "lang": "c"
   },
   "15-selection": {
     "scenario": {
@@ -147,7 +152,8 @@
     "expected": {
       "zh": "选择由语义与实测决定，不只比较复制次数。",
       "en": "Choose by semantics and measurement, not copy count alone."
-    }
+    },
+    "lang": "c"
   },
   "16-address": {
     "scenario": {
@@ -172,7 +178,8 @@
     "expected": {
       "zh": "01 02 03 04，不依本机大小端。",
       "en": "01 02 03 04, independent of host endianness."
-    }
+    },
+    "lang": "c"
   },
   "16-resolve": {
     "scenario": {
@@ -197,7 +204,8 @@
     "expected": {
       "zh": "解析与连接是不同阶段；分别诊断。",
       "en": "Resolution and connect are separate stages."
-    }
+    },
+    "lang": "shell"
   },
   "16-connect": {
     "scenario": {
@@ -222,7 +230,8 @@
     "expected": {
       "zh": "监听仍有效；SO_ERROR=0 才确认非阻塞连接结果成功。",
       "en": "Listener remains; SO_ERROR=0 confirms connect success."
-    }
+    },
+    "lang": "c"
   },
   "16-options": {
     "scenario": {
@@ -247,7 +256,8 @@
     "expected": {
       "zh": "各层有独立容量与背压策略。",
       "en": "Each layer needs its own bounds/backpressure."
-    }
+    },
+    "lang": "c"
   },
   "16-shutdown": {
     "scenario": {
@@ -272,7 +282,8 @@
     "expected": {
       "zh": "读方向 EOF 与写方向关闭是独立事件。",
       "en": "Read EOF and write closure are independent."
-    }
+    },
+    "lang": "c"
   },
   "16-diagnosis": {
     "scenario": {
@@ -297,7 +308,8 @@
     "expected": {
       "zh": "两种都可能表现为 timeout，需要额外证据。",
       "en": "Both may look like timeout; need additional evidence."
-    }
+    },
+    "lang": "c"
   },
   "17-unix": {
     "scenario": {
@@ -322,7 +334,8 @@
     "expected": {
       "zh": "内核直接建立相连端点。",
       "en": "Kernel directly creates connected endpoints."
-    }
+    },
+    "lang": "shell"
   },
   "17-ancillary": {
     "scenario": {
@@ -347,7 +360,8 @@
     "expected": {
       "zh": "仅符合协议的句柄交给业务，其余全部清理。",
       "en": "Pass only conforming handle; clean all others."
-    }
+    },
+    "lang": "c"
   },
   "17-credentials": {
     "scenario": {
@@ -372,7 +386,8 @@
     "expected": {
       "zh": "按内核身份与授权规则，拒绝自声明提权。",
       "en": "Use kernel identity/policy; reject self-asserted escalation."
-    }
+    },
+    "lang": "c"
   },
   "17-broker": {
     "scenario": {
@@ -397,7 +412,8 @@
     "expected": {
       "zh": "不能逃出可信目录，也不授予不需要的访问模式。",
       "en": "No escape from trusted root or excess access rights."
-    }
+    },
+    "lang": "c"
   },
   "17-protocol": {
     "scenario": {
@@ -422,7 +438,8 @@
     "expected": {
       "zh": "只有合法成功进入业务；其他清理资源。",
       "en": "Only valid success enters business; all other paths clean resources."
-    }
+    },
+    "lang": "c"
   },
   "17-boundary": {
     "scenario": {
@@ -447,7 +464,8 @@
     "expected": {
       "zh": "功能、授权和资源回收是不同验收维度。",
       "en": "Function, authorization and cleanup are separate acceptance dimensions."
-    }
+    },
+    "lang": "c"
   },
   "17-unique": {
     "scenario": {
@@ -472,7 +490,8 @@
     "expected": {
       "zh": "每个 fd 仅收对应连接的字节。",
       "en": "Each fd receives its own connection's bytes."
-    }
+    },
+    "lang": "c"
   },
   "18-line": {
     "scenario": {
@@ -497,7 +516,8 @@
     "expected": {
       "zh": "行规程可在应用读取前处理和回显。",
       "en": "Line discipline can process/echo before application read."
-    }
+    },
+    "lang": "shell"
   },
   "18-attributes": {
     "scenario": {
@@ -522,7 +542,8 @@
     "expected": {
       "zh": "回显与行边界独立；必须保存恢复配置。",
       "en": "Echo and line boundary independent; save and restore."
-    }
+    },
+    "lang": "c"
   },
   "18-characters": {
     "scenario": {
@@ -547,7 +568,8 @@
     "expected": {
       "zh": "前者可交付 abc，后者可让当前 read 返回0。",
       "en": "First may deliver abc, second may return zero."
-    }
+    },
+    "lang": "shell"
   },
   "18-control": {
     "scenario": {
@@ -572,7 +594,8 @@
     "expected": {
       "zh": "它可能丢弃未读输入；选择符合需求的操作。",
       "en": "It may discard unread input; select intended behavior."
-    }
+    },
+    "lang": "c"
   },
   "18-identify": {
     "scenario": {
@@ -597,7 +620,8 @@
     "expected": {
       "zh": "stdin 非 tty 不证明没有控制终端。",
       "en": "Non-tty stdin doesn't prove no controlling terminal."
-    }
+    },
+    "lang": "shell"
   },
   "18-restore": {
     "scenario": {
@@ -622,7 +646,8 @@
     "expected": {
       "zh": "统一清理路径且明确无法恢复的异常边界。",
       "en": "Central cleanup with explicit uncatchable failure boundary."
-    }
+    },
+    "lang": "shell"
   },
   "18-stty": {
     "scenario": {
@@ -647,7 +672,8 @@
     "expected": {
       "zh": "size 可变化，TERM 通常不变。",
       "en": "Size may change while TERM usually stays the same."
-    }
+    },
+    "lang": "shell"
   },
   "19-allocate": {
     "scenario": {
@@ -672,7 +698,8 @@
     "expected": {
       "zh": "两端不同 fd，slave 对应终端设备。",
       "en": "Distinct fds, slave names terminal device."
-    }
+    },
+    "lang": "c"
   },
   "19-child": {
     "scenario": {
@@ -697,7 +724,8 @@
     "expected": {
       "zh": "设备类型、前台组、会话 ID 不能相互替代。",
       "en": "Device type, foreground group and session ID aren't interchangeable."
-    }
+    },
+    "lang": "c"
   },
   "19-relay": {
     "scenario": {
@@ -722,7 +750,8 @@
     "expected": {
       "zh": "还需验证完整转发和有界关闭。",
       "en": "Also verify complete relay and bounded closure."
-    }
+    },
+    "lang": "c"
   },
   "19-resize": {
     "scenario": {
@@ -747,7 +776,8 @@
     "expected": {
       "zh": "验证 master 生命周期，失败时安全清理。",
       "en": "Validate master lifetime and clean safely on failure."
-    }
+    },
+    "lang": "c"
   },
   "19-usage": {
     "scenario": {
@@ -772,7 +802,8 @@
     "expected": {
       "zh": "常见 PTY 输出 A\\r\\n，由终端输出处理。",
       "en": "Common PTY output A\\r\\n comes from terminal output processing."
-    }
+    },
+    "lang": "shell"
   },
   "19-test": {
     "scenario": {
@@ -797,7 +828,8 @@
     "expected": {
       "zh": "字节完整、退出码传递、有界结束、终端恢复。",
       "en": "Complete bytes, propagated status, bounded completion, restored tty."
-    }
+    },
+    "lang": "c"
   },
   "20-api": {
     "scenario": {
@@ -822,7 +854,8 @@
     "expected": {
       "zh": "空值是 FOUND 且长度0；不存在是独立状态。",
       "en": "Empty value FOUND length0; missing separate status."
-    }
+    },
+    "lang": "c"
   },
   "20-layout": {
     "scenario": {
@@ -847,7 +880,8 @@
     "expected": {
       "zh": "越界或溢出风险在读取前拒绝。",
       "en": "Reject invalid bounds/overflow before reading."
-    }
+    },
+    "lang": "c"
   },
   "20-hash": {
     "scenario": {
@@ -872,7 +906,8 @@
     "expected": {
       "zh": "两键同桶仍分别存储，删除 A 不影响 B。",
       "en": "Both distinct keys remain in same bucket; deleting A doesn't remove B."
-    }
+    },
+    "lang": "c"
   },
   "20-locking": {
     "scenario": {
@@ -897,7 +932,8 @@
     "expected": {
       "zh": "消除该循环等待且维护一致性。",
       "en": "Remove that wait cycle and preserve consistency."
-    }
+    },
+    "lang": "c"
   },
   "20-benchmark": {
     "scenario": {
@@ -922,7 +958,8 @@
     "expected": {
       "zh": "确认只在相应提交边界之后；不可把未确认吞吐当持久吞吐。",
       "en": "Ack after corresponding commit boundary; unacknowledged throughput isn't durable throughput."
-    }
+    },
+    "lang": "shell"
   },
   "20-implementation": {
     "scenario": {
@@ -947,7 +984,8 @@
     "expected": {
       "zh": "尾部按协议恢复，中间损坏显式失败。",
       "en": "Recover tail per protocol; fail explicitly on interior corruption."
-    }
+    },
+    "lang": "shell"
   },
   "20-central": {
     "scenario": {
@@ -972,7 +1010,8 @@
     "expected": {
       "zh": "明确文件所有者与提交点，避免重复协议。",
       "en": "Specify file owner and commit point, avoid conflicting protocols."
-    }
+    },
+    "lang": "c"
   },
   "21-ipp": {
     "scenario": {
@@ -997,7 +1036,8 @@
     "expected": {
       "zh": "前者操作失败；后者已接受但未证明完成。",
       "en": "First operation failed; second accepted but not proven complete."
-    }
+    },
+    "lang": "c"
   },
   "21-client": {
     "scenario": {
@@ -1022,7 +1062,8 @@
     "expected": {
       "zh": "前者返回原状态，后者拒绝冲突。",
       "en": "First returns old state; second conflicts."
-    }
+    },
+    "lang": "c"
   },
   "21-spool": {
     "scenario": {
@@ -1047,7 +1088,8 @@
     "expected": {
       "zh": "只有符合提交协议的任务才能确认；未确认结果仍可能存在。",
       "en": "Ack only under commit protocol; unacknowledged may still exist."
-    }
+    },
+    "lang": "c"
   },
   "21-worker": {
     "scenario": {
@@ -1072,7 +1114,8 @@
     "expected": {
       "zh": "只有成功条件更新的 worker 执行。",
       "en": "Only successful conditional updater executes."
-    }
+    },
+    "lang": "c"
   },
   "21-shutdown": {
     "scenario": {
@@ -1097,7 +1140,8 @@
     "expected": {
       "zh": "以可验证远端状态决定，不盲目恢复 queued。",
       "en": "Decide from verifiable remote state, not blind requeue."
-    }
+    },
+    "lang": "c"
   },
   "21-integration": {
     "scenario": {
@@ -1122,7 +1166,8 @@
     "expected": {
       "zh": "同一 ID 仅有一条远端接受记录；不是物理设备 exactly-once 认证。",
       "en": "One remote accept record per ID, not physical exactly-once certification."
-    }
+    },
+    "lang": "shell"
   },
   "21-http": {
     "scenario": {
@@ -1147,6 +1192,7 @@
     "expected": {
       "zh": "应用失败、传输/协议失败且结果未知、作业接受未完成。",
       "en": "Application failure, transport/protocol failure with unknown outcome, accepted not completed."
-    }
+    },
+    "lang": "c"
   }
 }
