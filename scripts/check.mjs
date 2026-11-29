@@ -24,3 +24,5 @@ const {guideTraces}=await import('../docs/teaching.js');for(const [id,traces] of
 console.log('PASS guided lesson schemas and all scripted workbench steps');
 
 const cases=Object.assign({},...await Promise.all(['01-07','08-14','15-21'].map(n=>read('data/cases-'+n+'.json'))));assert.equal(Object.keys(cases).length,134);for(const [id,c] of Object.entries(cases)){assert.ok(ids.has(id)&&!guides[id],id);bi(c.scenario,id);assert.ok(c.reasoning.length>=2);c.reasoning.forEach(bi);assert.ok(c.code.trim(),id);bi(c.task,id);bi(c.expected,id)}for(const u of units)assert.ok(Boolean(cases[u.id])!==Boolean(guides[u.id]),u.id);console.log('PASS all 155 topics have exactly one guided lesson or worked case');
+
+const caseLabs=await read('data/case-labs.json');assert.equal(Object.keys(caseLabs).length,23);for(const [id,l] of Object.entries(caseLabs)){assert.ok(cases[id],id);assert.ok(l.command.trim(),id);bi(l.expected,id);bi(l.variation,id)}console.log('PASS 23 independently runnable case-lab schemas');

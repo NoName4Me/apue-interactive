@@ -1,0 +1,255 @@
+{
+  "01-errors": {
+    "command": "python3 - <<'PY'\nimport os, errno\nwith open('demo','w') as f: f.write('X')\np=os.fork()\nif p==0:\n    os.close(0)\n    fd=os.open('demo',os.O_RDONLY)\n    assert fd==0 and os.read(fd,1)==b'X'\n    os.close(fd)\n    try: os.read(fd,1)\n    except OSError as e: assert e.errno==errno.EBADF\n    else: os._exit(1)\n    os._exit(0)\nassert os.waitpid(p,0)[1]==0\nprint('PASS fd=0 and EBADF')\nPY",
+    "expected": {
+      "zh": "fd=0 是合法成功返回；关闭后读取产生 EBADF。",
+      "en": "fd 0 is a valid successful return; reading after close produces EBADF."
+    },
+    "variation": {
+      "zh": "改变关闭的描述符编号，并解释为什么只在独立进程实验。",
+      "en": "Change the closed descriptor number; explain why the experiment uses a separate process."
+    }
+  },
+  "03-open": {
+    "command": "python3 - <<'PY'\nimport os,errno\nflags=os.O_CREAT|os.O_EXCL|os.O_WRONLY\nfd=os.open('demo',flags,0o600); os.close(fd)\ntry: os.open('demo',flags,0o600)\nexcept OSError as e: assert e.errno==errno.EEXIST\nelse: raise AssertionError('exclusive creation must fail')\nprint('PASS EEXIST')\nPY",
+    "expected": {
+      "zh": "第二次原子独占创建失败，errno=EEXIST。",
+      "en": "The second atomic exclusive creation fails with EEXIST."
+    },
+    "variation": {
+      "zh": "去掉 O_EXCL 再试；解释它与先判断存在再创建的区别。",
+      "en": "Remove O_EXCL and explain the difference from check-then-create."
+    }
+  },
+  "03-controls": {
+    "command": "python3 - <<'PY'\nimport os\nr,w=os.pipe(); d=os.dup(r)\ntry:\n    os.set_blocking(r,False)\n    assert not os.get_blocking(d)\n    os.set_inheritable(r,True)\n    assert os.get_inheritable(r) and not os.get_inheritable(d)\n    print('PASS OFD status shared, descriptor flag independent')\nfinally:\n    for f in (r,w,d): os.close(f)\nPY",
+    "expected": {
+      "zh": "O_NONBLOCK 跨 dup 共享；可继承标志（FD_CLOEXEC 的反义）属于单独描述符。",
+      "en": "O_NONBLOCK is shared across dup; inheritable flag (inverse of FD_CLOEXEC) belongs to each descriptor."
+    },
+    "variation": {
+      "zh": "反向通过 d 恢复阻塞，观察 r；再改变 d 的可继承标志。",
+      "en": "Restore blocking via d, observe r; then change d's inheritable flag."
+    }
+  },
+  "03-atomic": {
+    "command": "python3 - <<'PY'\nimport os\nfd=os.open('demo',os.O_CREAT|os.O_WRONLY,0o600)\na=os.open('demo',os.O_WRONLY); b=os.open('demo',os.O_WRONLY)\ntry:\n    os.lseek(a,0,os.SEEK_END);os.lseek(b,0,os.SEEK_END)\n    os.write(a,b'A');os.write(b,b'B')\nfinally:\n    for f in (fd,a,b):os.close(f)\nassert open('demo','rb').read()==b'B'\na=os.open('demo',os.O_WRONLY|os.O_APPEND);b=os.open('demo',os.O_WRONLY|os.O_APPEND)\ntry:\n    os.lseek(a,0,0);os.lseek(b,0,0)\n    os.write(a,b'A');os.write(b,b'B')\nfinally:\n    os.close(a);os.close(b)\nassert open('demo','rb').read()==b'BAB'\nprint('PASS seek/write overwrite vs O_APPEND')\nPY",
+    "expected": {
+      "zh": "人为安排两个 OFD 先 seek 再写，B 覆盖 A；O_APPEND 写入实际文件尾。",
+      "en": "Force two OFDs to seek before writing: B overwrites A; O_APPEND writes at actual EOF."
+    },
+    "variation": {
+      "zh": "将每个逻辑记录拆成两次 write；说明为何 O_APPEND 不保证多次写组成的事务。",
+      "en": "Split each logical record into two writes; explain why O_APPEND is not a multi-write transaction."
+    }
+  },
+  "05-file": {
+    "command": "cat > lab.c <<'EOF'\n#include <assert.h>\n#include <errno.h>\n#include <fcntl.h>\n#include <stdio.h>\n#include <unistd.h>\nint main(void){\n    int fd=open(\"demo\",O_CREAT|O_WRONLY,0600); assert(fd>=0);\n    FILE *fp=fdopen(fd,\"w\"); assert(fp);\n    assert(fileno(fp)==fd); assert(fputs(\"data\",fp)>=0);\n    assert(fclose(fp)==0);\n    errno=0; assert(fcntl(fd,F_GETFD)==-1 && errno==EBADF);\n    puts(\"PASS fclose owns fd\"); return 0;\n}\nEOF\ncc -std=c11 -D_POSIX_C_SOURCE=200809L -Wall -Wextra -Werror  lab.c -o lab\n./lab",
+    "expected": {
+      "zh": "fdopen 成功后流负责关闭 fd；fclose 后该编号已无效。",
+      "en": "After successful fdopen the stream owns fd closure; the fd is invalid after fclose."
+    },
+    "variation": {
+      "zh": "先 dup，再 fdopen 复制出的 fd；检查关闭流后原 fd 是否仍有效。",
+      "en": "Dup first, fdopen the duplicate; check whether original fd remains valid."
+    }
+  },
+  "05-binary": {
+    "command": "cat > lab.c <<'EOF'\n#include <assert.h>\n#include <stdio.h>\nint main(void){\n    FILE *fp=tmpfile(); assert(fp);\n    unsigned char data[13]={0},out[16]={0};\n    assert(fwrite(data,1,13,fp)==13); rewind(fp);\n    assert(fread(out,4,4,fp)==3); assert(feof(fp));\n    rewind(fp); assert(fread(out,1,16,fp)==13);\n    assert(fclose(fp)==0);\n    puts(\"PASS 3 complete elements, 13 bytes\");return 0;\n}\nEOF\ncc -std=c11 -D_POSIX_C_SOURCE=200809L -Wall -Wextra -Werror  lab.c -o lab\n./lab",
+    "expected": {
+      "zh": "fread 返回完整元素个数，不是任意字节总数；1 字节元素可精确计量。",
+      "en": "fread counts complete elements; size=1 measures exact bytes."
+    },
+    "variation": {
+      "zh": "将文件缩短到 11 字节，并预测两种 fread 的返回值。",
+      "en": "Shorten file to 11 bytes and predict both fread returns."
+    }
+  },
+  "05-position": {
+    "command": "cat > lab.c <<'EOF'\n#include <assert.h>\n#include <stdio.h>\n#include <unistd.h>\nint main(void){\n    FILE *fp=tmpfile();assert(fp);\n    assert(fputs(\"A\\nB\\n\",fp)>=0);assert(fflush(fp)==0);rewind(fp);\n    char buf[16];assert(fgets(buf,sizeof buf,fp));\n    long logical=ftell(fp);off_t underlying=lseek(fileno(fp),0,SEEK_CUR);\n    assert(logical==2 && underlying>=logical);\n    printf(\"logical=%ld underlying=%lld\\n\",logical,(long long)underlying);\n    assert(fclose(fp)==0);return 0;\n}\nEOF\ncc -std=c11 -D_POSIX_C_SOURCE=200809L -Wall -Wextra -Werror  lab.c -o lab\n./lab",
+    "expected": {
+      "zh": "ftell 反映流的逻辑位置；底层 fd 可能已预读更多字节。此处只观察，不混用 read。",
+      "en": "ftell gives logical stream position; underlying fd may read ahead. Observe only, do not mix read."
+    },
+    "variation": {
+      "zh": "在第一次 I/O 前用 setvbuf 设为无缓冲；比较两位置，不把实现差异当成标准保证。",
+      "en": "Use unbuffered setvbuf before I/O; compare positions without treating implementation behavior as a guarantee."
+    }
+  },
+  "07-exit": {
+    "command": "cat > lab.c <<'EOF'\n#include <assert.h>\n#include <stdio.h>\n#include <stdlib.h>\n#include <sys/wait.h>\n#include <unistd.h>\nstatic void handler(void){fputs(\"H\",stdout);}\nint main(void){\n    assert(atexit(handler)==0);\n    pid_t p=fork(); assert(p>=0);\n    if(p==0) _exit(0);\n    int s; assert(waitpid(p,&s,0)==p && WIFEXITED(s));\n    puts(\"parent\");return 0;\n}\nEOF\ncc -std=c11 -D_POSIX_C_SOURCE=200809L -Wall -Wextra -Werror  lab.c -o lab\n./lab",
+    "expected": {
+      "zh": "仅父进程正常退出执行 H，子进程 _exit 跳过 stdio/atexit 清理。",
+      "en": "Only normal parent exit runs H; child's _exit skips stdio/atexit cleanup."
+    },
+    "variation": {
+      "zh": "把子进程 _exit 改成 exit，比较 H 次数。",
+      "en": "Replace child _exit with exit and compare number of H characters."
+    }
+  },
+  "08-wait": {
+    "command": "python3 - <<'PY'\nimport os\nchildren=[]\nfor n in (3,5,7):\n    p=os.fork()\n    if p==0:os._exit(n)\n    children.append(p)\nstatuses={}\nfor _ in children:\n    p,s=os.waitpid(-1,0)\n    assert os.WIFEXITED(s)\n    statuses[p]=os.WEXITSTATUS(s)\nassert set(statuses)==set(children) and sorted(statuses.values())==[3,5,7]\nprint('PASS reaped three independent statuses')\nPY",
+    "expected": {
+      "zh": "waitpid(-1) 返回的子进程顺序不保证与创建顺序一致；退出状态均被回收。",
+      "en": "waitpid(-1) order need not match creation order; all exit statuses are reaped."
+    },
+    "variation": {
+      "zh": "改为按指定 PID 等待，并加入 WNOHANG 观察未完成子进程。",
+      "en": "Wait for explicit PIDs and add WNOHANG to observe unfinished children."
+    }
+  },
+  "10-delivery": {
+    "command": "python3 - <<'PY'\nimport os,signal\ns=signal.SIGUSR1\nold=signal.pthread_sigmask(signal.SIG_BLOCK,{s})\ntry:\n    os.kill(os.getpid(),s);os.kill(os.getpid(),s)\n    assert s in signal.sigpending()\n    assert signal.sigwait({s})==s\n    assert s not in signal.sigpending()\n    print('PASS standard signal coalesces while pending')\nfinally:\n    signal.pthread_sigmask(signal.SIG_SETMASK,old)\nPY",
+    "expected": {
+      "zh": "在本 Linux 实验里，同一普通信号阻塞期间重复生成后只观察到一个挂起实例。",
+      "en": "On Linux here, repeated generation of the blocked standard signal produces one pending instance."
+    },
+    "variation": {
+      "zh": "解释为什么不能用普通信号计数任务；实时信号具有不同排队契约。",
+      "en": "Explain why standard signals cannot count jobs; realtime signals have different queuing contracts."
+    }
+  },
+  "10-restart": {
+    "command": "cat > lab.c <<'EOF'\n#include <assert.h>\n#include <errno.h>\n#include <signal.h>\n#include <stdio.h>\n#include <unistd.h>\nstatic volatile sig_atomic_t fired;\nstatic void handler(int n){(void)n; fired=1;}\nint main(void){\n    struct sigaction sa={0};sa.sa_handler=handler;sigemptyset(&sa.sa_mask);\n    assert(sigaction(SIGALRM,&sa,NULL)==0);\n    int p[2];assert(pipe(p)==0);char x;\n    alarm(1);errno=0;\n    assert(read(p[0],&x,1)==-1 && errno==EINTR && fired);\n    assert(write(p[1],\"Q\",1)==1);assert(read(p[0],&x,1)==1&&x=='Q');\n    close(p[0]);close(p[1]);puts(\"PASS EINTR then successful read\");return 0;\n}\nEOF\ncc -std=c11 -D_POSIX_C_SOURCE=200809L -Wall -Wextra -Werror  lab.c -o lab\n./lab",
+    "expected": {
+      "zh": "无 SA_RESTART 的阻塞 pipe read 被 SIGALRM 中断，EINTR 不推进缓冲游标。",
+      "en": "Without SA_RESTART, SIGALRM interrupts blocked pipe read; EINTR does not advance the buffer cursor."
+    },
+    "variation": {
+      "zh": "分析若启用 SA_RESTART 且没有写者提供数据，read 为什么可能继续等待；不要直接运行无限等待版本。",
+      "en": "Explain why SA_RESTART may continue waiting without data; do not run the indefinitely blocking version."
+    }
+  },
+  "11-mutex": {
+    "command": "cat > lab.c <<'EOF'\n#include <assert.h>\n#include <pthread.h>\n#include <stdio.h>\nstatic pthread_mutex_t m=PTHREAD_MUTEX_INITIALIZER;\nstatic pthread_barrier_t gate;\nstatic int balance=100,split;\nstatic void *debit(void *arg){\n    (void)arg;\n    pthread_mutex_lock(&m);int allowed=balance>=70;\n    if(split){pthread_mutex_unlock(&m);pthread_barrier_wait(&gate);pthread_mutex_lock(&m);}\n    if(allowed)balance-=70;\n    pthread_mutex_unlock(&m);return NULL;\n}\nstatic int run(int mode){\n    pthread_t a,b;balance=100;split=mode;\n    assert(pthread_barrier_init(&gate,NULL,2)==0);\n    assert(pthread_create(&a,NULL,debit,NULL)==0);\n    assert(pthread_create(&b,NULL,debit,NULL)==0);\n    assert(pthread_join(a,NULL)==0);assert(pthread_join(b,NULL)==0);\n    pthread_barrier_destroy(&gate);return balance;\n}\nint main(void){int bad=run(1),good=run(0);assert(bad==-40&&good==30);printf(\"split=%d complete=%d\\n\",bad,good);return 0;}\nEOF\ncc -std=c11 -D_POSIX_C_SOURCE=200809L -Wall -Wextra -Werror -pthread lab.c -o lab\n./lab",
+    "expected": {
+      "zh": "两次独立加锁仍可能破坏业务不变量：split=-40；完整临界区结果为30。",
+      "en": "Individually locked accesses can break an invariant: split=-40; complete critical section yields 30."
+    },
+    "variation": {
+      "zh": "解释为什么这里不存在无锁数据竞争，但仍有检查后使用竞态。",
+      "en": "Explain why there is no unlocked data race here but a check-then-act race remains."
+    }
+  },
+  "11-barrier": {
+    "command": "cat > lab.c <<'EOF'\n#include <assert.h>\n#include <pthread.h>\n#include <stdio.h>\nstatic pthread_barrier_t gate;\nstatic int a[2],total;\nstatic void *work(void *arg){\n    int i=*(int*)arg;a[i]=i+2;\n    int rc=pthread_barrier_wait(&gate);\n    if(rc==PTHREAD_BARRIER_SERIAL_THREAD)total=a[0]+a[1];\n    pthread_barrier_wait(&gate);\n    assert(total==5);return NULL;\n}\nint main(void){\n    pthread_t t[2];int id[2]={0,1};\n    assert(pthread_barrier_init(&gate,NULL,2)==0);\n    for(int i=0;i<2;i++)assert(pthread_create(&t[i],NULL,work,&id[i])==0);\n    for(int i=0;i<2;i++)assert(pthread_join(t[i],NULL)==0);\n    pthread_barrier_destroy(&gate);puts(\"PASS two-phase barrier total=5\");return 0;\n}\nEOF\ncc -std=c11 -D_POSIX_C_SOURCE=200809L -Wall -Wextra -Werror -pthread lab.c -o lab\n./lab",
+    "expected": {
+      "zh": "第一次屏障保证局部结果完成；第二次保证串行汇总已完成后其他线程才能读 total。",
+      "en": "First barrier completes local results; second ensures serial aggregation completes before peers read total."
+    },
+    "variation": {
+      "zh": "删除第二次屏障，静态分析未同步访问；不要把偶然正常输出当作正确证明。",
+      "en": "Remove second barrier for static reasoning about unsynchronized access; lucky output proves nothing."
+    }
+  },
+  "12-mutexattrs": {
+    "command": "cat > lab.c <<'EOF'\n#define _GNU_SOURCE\n#include <assert.h>\n#include <errno.h>\n#include <pthread.h>\n#include <stdio.h>\n#include <sys/mman.h>\n#include <sys/wait.h>\n#include <unistd.h>\nstruct shared{pthread_mutex_t lock;int count;int payload;};\nint main(void){\n    struct shared *s=mmap(NULL,sizeof *s,PROT_READ|PROT_WRITE,MAP_SHARED|MAP_ANONYMOUS,-1,0);\n    assert(s!=MAP_FAILED);pthread_mutexattr_t a;assert(pthread_mutexattr_init(&a)==0);\n    assert(pthread_mutexattr_setpshared(&a,PTHREAD_PROCESS_SHARED)==0);\n    assert(pthread_mutexattr_setrobust(&a,PTHREAD_MUTEX_ROBUST)==0);\n    assert(pthread_mutex_init(&s->lock,&a)==0);pthread_mutexattr_destroy(&a);\n    pid_t p=fork();assert(p>=0);\n    if(p==0){assert(pthread_mutex_lock(&s->lock)==0);s->count=1;_exit(0);}\n    int st;assert(waitpid(p,&st,0)==p && WIFEXITED(st));\n    assert(pthread_mutex_lock(&s->lock)==EOWNERDEAD);\n    assert(s->count==1 && s->payload==0);s->count=0;\n    assert(pthread_mutex_consistent(&s->lock)==0);assert(pthread_mutex_unlock(&s->lock)==0);\n    pthread_mutex_destroy(&s->lock);munmap(s,sizeof *s);puts(\"PASS EOWNERDEAD requires application repair\");return 0;\n}\nEOF\ncc -std=c11 -D_POSIX_C_SOURCE=200809L -Wall -Wextra -Werror -pthread lab.c -o lab\n./lab",
+    "expected": {
+      "zh": "Linux robust mutex 在持锁者死亡后返回 EOWNERDEAD；应用必须修复半完成状态再标记 consistent。",
+      "en": "Linux robust mutex returns EOWNERDEAD after owner death; repair partial state before marking consistent."
+    },
+    "variation": {
+      "zh": "设计双字段记录的校验规则，并分析无法修复时应如何拒绝继续使用。",
+      "en": "Design validation for a two-field record and explain how to refuse continued use if repair is impossible."
+    }
+  },
+  "14-locking": {
+    "command": "python3 - <<'PY'\nimport fcntl,os,errno\nwith open('demo','w+b') as f:\n    f.truncate(256)\n    fcntl.lockf(f,fcntl.LOCK_EX,128,0,os.SEEK_SET)\n    p=os.fork()\n    if p==0:\n        try:fcntl.lockf(f,fcntl.LOCK_SH|fcntl.LOCK_NB,128,64,os.SEEK_SET)\n        except OSError as e:assert e.errno in (errno.EACCES,errno.EAGAIN)\n        else:os._exit(1)\n        fcntl.lockf(f,fcntl.LOCK_EX|fcntl.LOCK_NB,128,128,os.SEEK_SET)\n        os._exit(0)\n    assert os.waitpid(p,0)[1]==0\n    print('PASS overlapping lock conflicts; adjacent range succeeds')\nPY",
+    "expected": {
+      "zh": "传统进程关联记录锁对重叠区间冲突；相邻而不重叠的区间可获得锁。",
+      "en": "Traditional process-associated record locks conflict on overlap; adjacent disjoint range succeeds."
+    },
+    "variation": {
+      "zh": "改变子进程申请的起点为127，预测与 [0,128) 的冲突。",
+      "en": "Change child start to 127; predict conflict with [0,128)."
+    }
+  },
+  "14-vectors": {
+    "command": "python3 - <<'PY'\nimport os\nr,w=os.pipe()\ntry:\n    assert os.writev(w,[b'abc',b'de'])==5\n    a,b=bytearray(2),bytearray(4)\n    n=os.readv(r,[a,b])\n    assert n==5 and a==b'ab' and b[:3]==b'cde'\n    print('PASS readv spans vectors, bytes=5')\nfinally:os.close(r);os.close(w)\nPY",
+    "expected": {
+      "zh": "readv 按向量顺序填充，实际返回5字节；最后向量可能未填满。",
+      "en": "readv fills vectors in order; returns five bytes, last vector may be partial."
+    },
+    "variation": {
+      "zh": "把第一块缓冲扩大到6字节，预测第二块是否会被写入。",
+      "en": "Increase first buffer to six bytes; predict whether second receives anything."
+    }
+  },
+  "15-shared": {
+    "command": "python3 - <<'PY'\nimport mmap,os,struct\nwith mmap.mmap(-1,64,flags=mmap.MAP_SHARED,prot=mmap.PROT_READ|mmap.PROT_WRITE) as m:\n    struct.pack_into('!I',m,32,7)\n    p=os.fork()\n    if p==0:\n        struct.pack_into('!I',m,32,99)\n        os._exit(0)\n    assert os.waitpid(p,0)[1]==0\n    assert struct.unpack_from('!I',m,32)[0]==99\n    print('PASS shared bytes at offset 32')\nPY",
+    "expected": {
+      "zh": "共享映射的偏移32处修改跨进程可见；waitpid 保证此实验的先后关系。",
+      "en": "Changes at shared mapping offset 32 are visible across processes; waitpid establishes ordering here."
+    },
+    "variation": {
+      "zh": "改为 MAP_PRIVATE 后预测父进程值；解释独立进程映射不能传裸指针。",
+      "en": "Change to MAP_PRIVATE and predict parent value; explain why independent mappings cannot share raw pointers."
+    }
+  },
+  "16-address": {
+    "command": "python3 - <<'PY'\nimport struct,socket,sys\nwire=struct.pack('!I',0x01020304)\nassert wire.hex()=='01020304'\nassert struct.unpack('!I',wire)[0]==0x01020304\nprint('PASS network bytes',wire.hex(),'host',sys.byteorder)\nPY",
+    "expected": {
+      "zh": "网络字节序为大端，线上字节固定为01 02 03 04，与宿主端序无关。",
+      "en": "Network order is big endian; wire bytes are 01 02 03 04 regardless of host endianness."
+    },
+    "variation": {
+      "zh": "用 !H 编码端口8080，计算十六进制字节。",
+      "en": "Encode port 8080 using !H; compute hexadecimal bytes."
+    }
+  },
+  "17-unix": {
+    "command": "python3 - <<'PY'\nimport socket\na,b=socket.socketpair(socket.AF_UNIX,socket.SOCK_STREAM)\ntry:\n    a.sendall(b'ping');assert b.recv(4)==b'ping'\n    b.sendall(b'pong');assert a.recv(4)==b'pong'\n    a.shutdown(socket.SHUT_WR);assert b.recv(1)==b''\n    print('PASS socketpair bidirectional and half-close')\nfinally:a.close();b.close()\nPY",
+    "expected": {
+      "zh": "socketpair 直接产生已连接的两个本机端点，支持双向传输和半关闭。",
+      "en": "socketpair directly creates connected local endpoints supporting bidirectional I/O and half-close."
+    },
+    "variation": {
+      "zh": "关闭 a 的写方向后继续从 b 向 a 发送，说明为何仍可读。",
+      "en": "After shutting down a's write side, send from b to a; explain why reads still work."
+    }
+  },
+  "18-attributes": {
+    "command": "python3 - <<'PY'\nimport os,pty,termios,select\nm,s=pty.openpty()\ntry:\n    attrs=termios.tcgetattr(s);attrs[3]|=termios.ICANON;attrs[3]&=~termios.ECHO\n    termios.tcsetattr(s,termios.TCSANOW,attrs)\n    os.write(m,b'X')\n    assert not select.select([s],[],[],.1)[0]\n    os.write(m,b'\\n');assert select.select([s],[],[],1)[0]\n    assert os.read(s,16)==b'X\\n'\n    attrs[3]&=~termios.ICANON;attrs[6][termios.VMIN]=1;attrs[6][termios.VTIME]=0\n    termios.tcsetattr(s,termios.TCSANOW,attrs)\n    os.write(m,b'Y');assert select.select([s],[],[],1)[0] and os.read(s,16)==b'Y'\n    print('PASS canonical line vs noncanonical byte')\nfinally:os.close(m);os.close(s)\nPY",
+    "expected": {
+      "zh": "在独立 PTY 上关闭 ECHO 不等于关闭 ICANON；规范模式等待行结束，非规范模式可逐字节读。",
+      "en": "On an isolated PTY, disabling ECHO is not disabling ICANON; canonical waits for line termination, noncanonical can read bytes."
+    },
+    "variation": {
+      "zh": "仅切换 ECHO，观察主端回显而不改变规范模式的行边界。",
+      "en": "Toggle only ECHO; observe master echo without changing canonical line boundaries."
+    }
+  },
+  "19-resize": {
+    "command": "python3 - <<'PY'\nimport os,pty,termios,fcntl,struct\nm,s=pty.openpty()\ntry:\n    fcntl.ioctl(m,termios.TIOCSWINSZ,struct.pack('HHHH',30,100,0,0))\n    rows,cols,_,_=struct.unpack('HHHH',fcntl.ioctl(s,termios.TIOCGWINSZ,b'\\0'*8))\n    assert (rows,cols)==(30,100)\n    print('PASS PTY window 30x100')\nfinally:os.close(m);os.close(s)\nPY",
+    "expected": {
+      "zh": "主端设置窗口尺寸后从 slave 查询可观察相同尺寸；本实验未创建前台进程组。",
+      "en": "Set window size on master, observe same size on slave; this lab has no foreground process group."
+    },
+    "variation": {
+      "zh": "解释真实终端代理为何还需处理 SIGWINCH 与子进程退出竞态。",
+      "en": "Explain why a real relay also handles SIGWINCH and child-exit races."
+    }
+  },
+  "20-hash": {
+    "command": "python3 - <<'PY'\n# Explicit teaching model: separate chaining, not a disk database.\nbuckets=[[] for _ in range(4)]\nh={'A':1,'B':5}\ndef put(k,v):buckets[h[k]%4].append((k,v))\ndef get(k):return next((v for key,v in buckets[h[k]%4] if key==k),None)\nput('A','first');put('B','second')\nassert get('A')=='first' and get('B')=='second'\nbuckets[1]=[(k,v) for k,v in buckets[1] if k!='A']\nassert get('A') is None and get('B')=='second'\nprint('PASS collision chain preserves independent keys')\nPY",
+    "expected": {
+      "zh": "显式模型中两键同桶；删除 A 不影响 B。磁盘实现还需记录边界、锁和持久化。",
+      "en": "In this explicit model both keys share one bucket; deleting A preserves B. Disk implementations also require boundaries, locking and persistence."
+    },
+    "variation": {
+      "zh": "为重复 put 增加更新逻辑；考虑空闲空间链和索引修改的崩溃顺序。",
+      "en": "Add replacement for duplicate put; consider crash ordering of free-space chain and index updates."
+    }
+  },
+  "21-ipp": {
+    "command": "python3 - <<'PY'\n# Offline IPP/1.1 Get-Printer-Attributes request; no network/printer contacted.\nimport struct\ndef attr(tag,name,value):\n    n=name.encode();v=value.encode()\n    return bytes([tag])+struct.pack('!H',len(n))+n+struct.pack('!H',len(v))+v\nrequest=struct.pack('!BBHI',1,1,0x000b,42)+b'\\x01'\nrequest+=attr(0x47,'attributes-charset','utf-8')\nrequest+=attr(0x48,'attributes-natural-language','en')\nrequest+=attr(0x45,'printer-uri','ipp://127.0.0.1/printer')+b'\\x03'\nmajor,minor,op,rid=struct.unpack('!BBHI',request[:8])\nassert (major,minor,op,rid)==(1,1,11,42) and request[8]==1 and request[-1]==3\n# An illustrative response header: HTTP 200 alone does not mean IPP success.\nresponse=struct.pack('!BBHI',1,1,0x0400,42)\nassert struct.unpack('!BBHI',response)[2]==0x0400\nprint('PASS offline IPP framing; request-id=42; HTTP and IPP status independent')\nPY",
+    "expected": {
+      "zh": "离线编码真实 IPP 基本首部和操作属性；模拟响应的 IPP client-error-bad-request(0x0400) 与 HTTP 状态独立。",
+      "en": "Encode actual basic IPP header and operation attributes offline; illustrative IPP client-error-bad-request (0x0400) is independent of HTTP status."
+    },
+    "variation": {
+      "zh": "对照 RFC 8010 与 8011 增加 requested-attributes，解释为何这不是完整网络打印客户端。",
+      "en": "Compare RFC 8010/8011 and add requested-attributes; explain why this is not a complete network printing client."
+    }
+  }
+}

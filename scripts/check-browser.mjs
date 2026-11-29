@@ -23,11 +23,15 @@ try {
     await page.waitForFunction(t=>document.querySelector('#main h1')?.textContent.trim()===t,u.title.zh,{timeout:10000});
     assert.equal(await page.locator(guides[u.id]?'[data-guided]':'[data-case]').count(),1,u.id+' teaching block');
   }
-  console.log('All '+units.length+' unit routes render');
+  console.log('All '+units.length+' Chinese unit routes render');
+  await page.locator('#language').click();
+  for(const u of units){await page.evaluate(id=>location.hash=id,u.id);await page.waitForFunction(t=>document.querySelector('#main h1')?.textContent.trim()===t,u.title.en,{timeout:10000});assert.equal(await page.locator(guides[u.id]?'[data-guided]':'[data-case]').count(),1,u.id+' English teaching block');}
+  await page.locator('#language').click();console.log('All '+units.length+' English unit routes render');
   await page.evaluate(()=>location.hash='03');await page.locator('[data-quiz]').first().waitFor();assert.equal(await page.locator('[data-quiz] .feedback').first().innerText(),'选择答案后查看解析。');
   await page.evaluate(()=>location.hash='03-offset');
   await page.waitForFunction(()=>location.hash==='#03-offset'&&document.querySelector('[data-wb="dup"]'));
-  await page.locator('[data-step="1"]').click();assert(await page.locator('#guide-body').innerText().then(s=>s.includes('dup')));await page.locator('[data-guide-quiz] input').nth(2).check();assert(await page.locator('[data-guide-quiz] .feedback').innerText().then(s=>s.includes('正确')));await page.locator('[data-guided]').screenshot({path:'build/screenshots/05-guided.png'});await page.evaluate(()=>window.scrollTo(0,0));await page.screenshot({path:'build/screenshots/02-unit-light.png'});
+  await page.locator('[data-step="1"]').click();assert(await page.locator('#guide-body').innerText().then(s=>s.includes('dup')));await page.locator('[data-guide-quiz] input').nth(2).check();assert(await page.locator('[data-guide-quiz] .feedback').innerText().then(s=>s.includes('正确')));await page.locator('[data-guided]').screenshot({path:'build/screenshots/05-guided.png',style:'.masthead { visibility:hidden }'});await page.evaluate(()=>window.scrollTo(0,0));await page.screenshot({path:'build/screenshots/02-unit-light.png'});
+  await page.locator('.figure').scrollIntoViewIfNeeded();await page.frameLocator('.archify-frame').locator('#mechanism-panel').waitFor({state:'visible'});await page.locator('.figure').screenshot({path:'build/screenshots/06-native-embedded.png',style:'.masthead { visibility:hidden }'});
   await page.locator('[data-wb="dup"]').click();
   await page.locator('[data-wb="read"]').click();
   await page.locator('[data-wb="select"]').click();
@@ -51,6 +55,8 @@ try {
   await page.locator('#search').fill('mmap');
   await page.locator('#search-results a').first().waitFor();
   await page.locator('#search-results a').first().click();
+  await page.evaluate(()=>location.hash='03-controls');await page.locator('[data-case]').waitFor();await page.locator('[data-case] details summary').click();assert(await page.locator('[data-case] details').evaluate(x=>x.open));assert(await page.locator('#verified-case-lab').isVisible());await page.locator('[data-case]').screenshot({path:'build/screenshots/07-worked-case.png',style:'.masthead { visibility:hidden }'});
+  await page.evaluate(()=>location.hash='projects');await page.locator('#project-0').waitFor();assert.equal(await page.locator('.case-reasoning').count(),4);await page.evaluate(()=>location.hash='review');await page.locator('#needs-review').waitFor();assert(await page.locator('#main').innerText().then(s=>s.includes('分步课程应用题答对')));
   const manifest=JSON.parse(await readFile('docs/archify/manifest.json','utf8'));
   const keys=Object.keys(manifest);
   assert.equal(keys.filter(k=>/^\d\d-(zh|en)$/.test(k)).length,42);
