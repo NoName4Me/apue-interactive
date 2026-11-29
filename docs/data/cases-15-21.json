@@ -1,0 +1,1152 @@
+{
+  "15-popen": {
+    "scenario": {
+      "zh": "使用 popen 同时发送请求和读取响应，为什么单个流不够？",
+      "en": "Why is one popen stream insufficient for bidirectional requests?"
+    },
+    "reasoning": [
+      {
+        "zh": "popen 经 shell 启动命令，只提供读或写一方向 FILE；pclose 关闭并观察子退出状态。命令字符串不能直接拼接不可信参数。",
+        "en": "popen starts a shell command with a one-direction FILE stream; pclose closes and returns wait status. Never concatenate untrusted parameters."
+      },
+      {
+        "zh": "双向协议需两根管道或 socketpair，双方可能同时填满输出缓冲而等待读取。需要明确分帧、刷新和并发读写。",
+        "en": "Bidirectional protocols need two pipes or socketpair; both can fill buffers waiting for reads. Define framing, flushing and concurrent I/O."
+      }
+    ],
+    "code": "FILE *fp=popen(\"printf hello\",\"r\");\n/* read output; inspect pclose wait status */",
+    "task": {
+      "zh": "推演双方各写超过容量后才开始读的执行顺序。",
+      "en": "Trace both sides writing beyond capacity before reading."
+    },
+    "expected": {
+      "zh": "双方可同时阻塞；改为并行读写或有界请求响应。",
+      "en": "Both may block; use concurrent I/O or bounded exchanges."
+    }
+  },
+  "15-fifo": {
+    "scenario": {
+      "zh": "mkfifo 成功后，为什么单独运行 cat channel 会等待？",
+      "en": "Why does cat channel wait after mkfifo succeeds?"
+    },
+    "reasoning": [
+      {
+        "zh": "FIFO 是命名的管道入口，创建名字不代表已有通信对端。阻塞读端 open 可能等待写者，非阻塞写端无读者时常返回 ENXIO。",
+        "en": "FIFO is a named pipe entry, not an existing peer. Blocking read-open may wait for writers; nonblocking write-open without reader often gets ENXIO."
+      },
+      {
+        "zh": "端点建立后仍是字节流，EOF 依所有写引用。共享目录固定名字有替换与权限风险，应使用自己拥有的目录。",
+        "en": "After opening it remains a byte stream with EOF dependent on writers. Fixed names in shared directories risk replacement; use a private directory."
+      }
+    ],
+    "code": "mkfifo channel\n(cat channel > received) & p=$!\nprintf hello > channel\nwait \"$p\"; cat received; rm channel",
+    "task": {
+      "zh": "改变打开顺序，解释为何写端也可能在 open 阻塞。",
+      "en": "Change open order; explain why writer open may block too."
+    },
+    "expected": {
+      "zh": "需对端出现；传输后写端关闭，读取排空结束。",
+      "en": "Needs peer; closing writer and draining ends reading."
+    }
+  },
+  "15-sysv": {
+    "scenario": {
+      "zh": "System V 队列创建进程崩溃后，为什么重启仍发现旧队列？",
+      "en": "Why can a System V queue survive its creator's crash?"
+    },
+    "reasoning": [
+      {
+        "zh": "System V IPC 内核对象以 key 查找、id 操作，与创建进程的 fd 生命周期不同。IPC_PRIVATE 创建新对象；ftok 不保证唯一。",
+        "en": "System V IPC objects use keys/IDs, not creator fd lifetime. IPC_PRIVATE creates fresh objects; ftok isn't unique."
+      },
+      {
+        "zh": "消息含类型和数据，接收可选择类型，容量/尺寸受限制。显式 IPC_RMID 和初始化所有权是协议；不要删除不属于实验的对象。",
+        "en": "Messages carry type/data; receive can select types; capacity bounded. Explicit IPC_RMID and initialization ownership are protocol; never remove others' objects."
+      }
+    ],
+    "code": "ipcs -q\n/* msgget, msgsnd, msgrcv, msgctl(IPC_RMID) */",
+    "task": {
+      "zh": "设计服务启动时验证旧对象所有者、版本与是否需要清理的策略。",
+      "en": "Design restart validation of old object's owner/version/cleanup."
+    },
+    "expected": {
+      "zh": "不能仅凭 key 一致判断可安全复用。",
+      "en": "Same key alone does not prove safe reuse."
+    }
+  },
+  "15-semaphores": {
+    "scenario": {
+      "zh": "信号量计数正确，是否证明共享队列内容完整？",
+      "en": "Does correct semaphore count prove a shared queue is consistent?"
+    },
+    "reasoning": [
+      {
+        "zh": "计数信号量代表许可数量，不代表队列内部数据一致。semop 可原子处理一组许可操作，但无法自动回滚其他共享内存写入。",
+        "en": "Semaphore counts permits, not queue integrity. semop can apply a group atomically but doesn't roll back shared-memory writes."
+      },
+      {
+        "zh": "POSIX sem_wait/post 管理许可，需考虑 EINTR、唯一初始化与清理。SEM_UNDO 只补偿约定的信号量调整，不是事务恢复。",
+        "en": "POSIX wait/post manage permits, with EINTR/initialization/cleanup. SEM_UNDO compensates defined semaphore changes, not business transactions."
+      }
+    ],
+    "code": "sem_wait(&slots);\n/* update queue under a separate synchronization protocol */\nsem_post(&items);",
+    "task": {
+      "zh": "容量3，三个许可已取得，第四个调用的结果？若一个进程在更新中崩溃，还需什么？",
+      "en": "Capacity3, three acquired; what happens to fourth? What if a writer crashes mid-update?"
+    },
+    "expected": {
+      "zh": "第四个等待或 trywait 失败；数据恢复需额外协议。",
+      "en": "Fourth waits or trywait fails; data recovery requires a separate protocol."
+    }
+  },
+  "15-shared": {
+    "scenario": {
+      "zh": "进程 A 将 malloc 指针写进共享内存，进程 B 为什么不能直接使用？",
+      "en": "Why can't B dereference a malloc pointer stored in shared memory by A?"
+    },
+    "reasoning": [
+      {
+        "zh": "共享映射的虚拟基址可不同，裸指针指向 A 的地址空间。共享数据使用相对偏移或索引，并验证边界。",
+        "en": "Shared mappings may have different bases; raw pointers refer to A's address space. Store relative offsets/indexes and validate bounds."
+      },
+      {
+        "zh": "MAP_SHARED 提供共享可见数据，不提供原子更新。跨进程锁需按 process-shared 契约初始化一次，异常退出需恢复策略。",
+        "en": "MAP_SHARED shares data, not atomic updates. Process-shared locks need one initialization and crash-recovery policy."
+      }
+    ],
+    "code": "/* offset within mapping, not a raw pointer */\nsize_t off=record_offset;\nif(off<=size && len<=size-off) read_record(base+off,len);",
+    "task": {
+      "zh": "假设 A 映射基址0x1000、B为0x8000，记录偏移32，计算各自地址。",
+      "en": "A base 0x1000, B 0x8000, record offset32. Compute each address."
+    },
+    "expected": {
+      "zh": "A 0x1020，B 0x8020，数据逻辑位置相同。",
+      "en": "A 0x1020, B 0x8020, same logical record."
+    }
+  },
+  "15-selection": {
+    "scenario": {
+      "zh": "同机传输少量控制消息及大块数据，如何选择 IPC？",
+      "en": "How choose IPC for small control messages plus large local payloads?"
+    },
+    "reasoning": [
+      {
+        "zh": "pipe/FIFO 简单字节流；消息队列保留边界；共享内存减少复制但增加同步和故障管理；UNIX socket 提供双向通信和平台凭据/能力传递。",
+        "en": "Pipe/FIFO simple streams; queues preserve messages; shared memory reduces copying but complicates synchronization/recovery; UNIX sockets provide duplex and platform credentials/capability passing."
+      },
+      {
+        "zh": "先定义大小、频率、时限、身份和故障契约。控制可使用 UNIX socket，大数据在测量证明必要时通过共享映射或 fd 传递。",
+        "en": "Define size/frequency/deadline/identity/failure contract. Use UNIX socket control and shared mappings/fd transfer for large data if measurements justify."
+      }
+    ],
+    "code": "/* control: request ID + bounded metadata */\n/* data: fd or validated shared-memory offset */",
+    "task": {
+      "zh": "设计两个后端并说明背压和异常退出后的资源清理。",
+      "en": "Design two backends with backpressure and crash cleanup."
+    },
+    "expected": {
+      "zh": "选择由语义与实测决定，不只比较复制次数。",
+      "en": "Choose by semantics and measurement, not copy count alone."
+    }
+  },
+  "16-address": {
+    "scenario": {
+      "zh": "直接把含 uint32_t 的 C 结构发送给异构客户端，为什么可能解析错误？",
+      "en": "Why can sending a raw uint32_t-containing C struct fail across architectures?"
+    },
+    "reasoning": [
+      {
+        "zh": "sockaddr 是接口抽象，不同地址族的结构和长度不同，使用 sockaddr_storage 与正确 socklen_t。协议整数需明确字节序。",
+        "en": "sockaddr abstracts multiple family layouts/lengths; use sockaddr_storage and correct socklen_t. Wire integers require defined endianness."
+      },
+      {
+        "zh": "ABI padding、类型宽度和本机字节序可能不同。显式编码固定宽度字段，验证长度，地址用 inet_pton/inet_ntop。",
+        "en": "ABI padding/type width/endianness differ. Encode fixed-width fields, validate lengths and use inet_pton/inet_ntop."
+      }
+    ],
+    "code": "uint32_t wire=htonl(1024);\n/* transmit exactly 4 bytes; decode ntohl */",
+    "task": {
+      "zh": "将 0x01020304 写成网络字节顺序的四字节。",
+      "en": "Encode 0x01020304 in network byte order."
+    },
+    "expected": {
+      "zh": "01 02 03 04，不依本机大小端。",
+      "en": "01 02 03 04, independent of host endianness."
+    }
+  },
+  "16-resolve": {
+    "scenario": {
+      "zh": "getaddrinfo 返回多个地址，首个 IPv6 连接失败，客户端应该直接报失败吗？",
+      "en": "getaddrinfo returns several addresses, first IPv6 connect fails. Should client fail immediately?"
+    },
+    "reasoning": [
+      {
+        "zh": "解析产生候选链表，包含 family/type/protocol/address/length。每个候选创建匹配 socket，失败关闭并尝试其他候选，受总 deadline 限制。",
+        "en": "Resolution yields candidates with family/type/protocol/address/length. Create compatible socket per candidate, close failures and try others under total deadline."
+      },
+      {
+        "zh": "getaddrinfo 返回 EAI_* 错误，EAI_SYSTEM 特殊关联 errno。解析可能阻塞，事件循环需异步或有界隔离；IPv4/IPv6 不应硬编码优先失败。",
+        "en": "getaddrinfo returns EAI_*; EAI_SYSTEM involves errno. Resolution may block; isolate or use async strategy. Don't hardcode first-candidate failure."
+      }
+    ],
+    "code": "python3 - <<'PY'\nimport socket\nfor a in socket.getaddrinfo('localhost',80,type=socket.SOCK_STREAM):print(a[0],a[4])\nPY",
+    "task": {
+      "zh": "解释为何候选列表不保证目标端口可连接。",
+      "en": "Explain why candidate list does not guarantee connectivity."
+    },
+    "expected": {
+      "zh": "解析与连接是不同阶段；分别诊断。",
+      "en": "Resolution and connect are separate stages."
+    }
+  },
+  "16-connect": {
+    "scenario": {
+      "zh": "非阻塞 connect 后 POLLOUT 到来，是否一定连接成功？",
+      "en": "Does POLLOUT after nonblocking connect prove success?"
+    },
+    "reasoning": [
+      {
+        "zh": "connect 可返回 EINPROGRESS，后续可写事件表示连接过程完成或出错，不代表成功。用 getsockopt(SO_ERROR) 获取最终错误。",
+        "en": "connect may return EINPROGRESS; later writability means completion or failure, not success. Read SO_ERROR for outcome."
+      },
+      {
+        "zh": "监听 fd 与 accept 新 fd 是独立资源。连接失败关闭候选再尝试；连接成功后仍需应用层/TLS 握手与超时。",
+        "en": "Listener and accepted fd are separate resources. Close failed candidate; after success still perform application/TLS handshake and deadlines."
+      }
+    ],
+    "code": "int err=0; socklen_t n=sizeof err;\ngetsockopt(fd,SOL_SOCKET,SO_ERROR,&err,&n); /* check both */",
+    "task": {
+      "zh": "推演监听、connect、accept、close 已连接 fd 的关系，判断监听是否仍可用。",
+      "en": "Trace listen/connect/accept/close connected fd; decide whether listener remains."
+    },
+    "expected": {
+      "zh": "监听仍有效；SO_ERROR=0 才确认非阻塞连接结果成功。",
+      "en": "Listener remains; SO_ERROR=0 confirms connect success."
+    }
+  },
+  "16-options": {
+    "scenario": {
+      "zh": "提高 SO_RCVBUF 能否限制服务内存不超过该值？",
+      "en": "Does SO_RCVBUF bound all service memory by that value?"
+    },
+    "reasoning": [
+      {
+        "zh": "socket 选项作用于相应协议层与内核对象，接收缓冲不等于应用层消息队列。SO_REUSEADDR、keepalive 等具体语义依平台。",
+        "en": "Socket options affect kernel/protocol objects; receive buffer isn't application queue. REUSEADDR/keepalive semantics vary."
+      },
+      {
+        "zh": "TCP_NODELAY 调整发送行为但不定义消息边界；带外数据有历史紧急语义，不是通用消息通道。应用需独立限制缓冲、连接与请求超时。",
+        "en": "TCP_NODELAY changes sending behavior, not framing. OOB has urgent-data history, not generic message channel. Bound app buffers/connections/deadlines separately."
+      }
+    ],
+    "code": "getsockopt(fd,SOL_SOCKET,SO_RCVBUF,&n,&len);\n/* still enforce per-connection app queue limit */",
+    "task": {
+      "zh": "列出内核接收、用户态解析、待执行任务和输出四层缓冲。",
+      "en": "Identify kernel receive, parser, queued work and output buffers."
+    },
+    "expected": {
+      "zh": "各层有独立容量与背压策略。",
+      "en": "Each layer needs its own bounds/backpressure."
+    }
+  },
+  "16-shutdown": {
+    "scenario": {
+      "zh": "客户端发送请求后 shutdown(SHUT_WR)，服务器读 EOF 是否应丢弃响应？",
+      "en": "Client sends request then SHUT_WR; should server discard response on read EOF?"
+    },
+    "reasoning": [
+      {
+        "zh": "TCP 是双向流，shutdown(SHUT_WR) 关闭发送方向，接收方向仍可用。服务器读0表示对端不再发送，不代表不能回应。",
+        "en": "TCP is duplex; SHUT_WR ends sending, receiving remains. Server read zero means peer sends no more, not inability to reply."
+      },
+      {
+        "zh": "响应应按协议排空后关闭；close 释放当前描述符引用，最终关闭依其他引用和状态。慢客户端用输出高水位和截止时间管理。",
+        "en": "Drain response per protocol then close; close releases fd, final closure depends on other refs/state. Manage slow peers with watermarks/deadlines."
+      }
+    ],
+    "code": "shutdown(client,SHUT_WR);\n/* continue receiving response until protocol completion */",
+    "task": {
+      "zh": "运行 TCP 综合项目并验证半关闭后还能收到已准备响应。",
+      "en": "Run TCP project and verify half-close still receives prepared reply."
+    },
+    "expected": {
+      "zh": "读方向 EOF 与写方向关闭是独立事件。",
+      "en": "Read EOF and write closure are independent."
+    }
+  },
+  "16-diagnosis": {
+    "scenario": {
+      "zh": "请求超时后重试，为什么可能重复创建订单或任务？",
+      "en": "Why can retry after timeout create duplicate orders or jobs?"
+    },
+    "reasoning": [
+      {
+        "zh": "网络故障按解析、连接、TLS、应用分帧和业务执行分层。超时只说明观察不到结果，不证明远端未执行。",
+        "en": "Diagnose resolution/connect/TLS/framing/business layers. Timeout means outcome unobserved, not remote nonexecution."
+      },
+      {
+        "zh": "稳定请求 ID、服务端幂等、权威状态查询及有限重试预算是应用层协议。记录已传字节、错误码、目标、耗时和状态，避免凭异常名推断结果。",
+        "en": "Stable IDs, server idempotency, authoritative lookup and bounded retries are app contracts. Log bytes/errors/target/time/state rather than infer execution from exception."
+      }
+    ],
+    "code": "/* request_id reused across retry */\nif(timeout) reconcile(request_id);",
+    "task": {
+      "zh": "推演远端执行后回复丢失与远端未收到两种场景，本地观察有何差异？",
+      "en": "Trace execution with lost reply vs never received; compare local observations."
+    },
+    "expected": {
+      "zh": "两种都可能表现为 timeout，需要额外证据。",
+      "en": "Both may look like timeout; need additional evidence."
+    }
+  },
+  "17-unix": {
+    "scenario": {
+      "zh": "为什么 UNIX socket 的路径应在服务拥有的目录而不是公共固定路径？",
+      "en": "Why place UNIX socket in a service-owned directory rather than public fixed path?"
+    },
+    "reasoning": [
+      {
+        "zh": "pathname socket 绑定文件系统名字，生命周期需明确清理。路径权限和替换风险独立于已连接 fd；Linux 抽象命名不是便携机制。",
+        "en": "Path sockets bind filesystem names requiring lifecycle cleanup. Path rights/replacement differ from connected fd; Linux abstract names aren't portable."
+      },
+      {
+        "zh": "socketpair 适合预先连接的两方，公共服务使用 bind/listen/accept。不要盲目 unlink 不可信路径，确保对象类型/实例所有权。",
+        "en": "socketpair fits preconnected peers; public service bind/listen/accept. Don't unlink untrusted paths blindly; verify object type/ownership."
+      }
+    ],
+    "code": "python3 - <<'PY'\nimport socket\na,b=socket.socketpair();a.sendall(b'x');print(b.recv(1));a.close();b.close()\nPY",
+    "task": {
+      "zh": "解释为何 socketpair 不需要路径和监听队列。",
+      "en": "Explain why socketpair needs neither pathname nor listen queue."
+    },
+    "expected": {
+      "zh": "内核直接建立相连端点。",
+      "en": "Kernel directly creates connected endpoints."
+    }
+  },
+  "17-ancillary": {
+    "scenario": {
+      "zh": "recvmsg 返回 MSG_CTRUNC，却已得到一个 fd，应如何处理？",
+      "en": "recvmsg reports MSG_CTRUNC but delivers an fd. What now?"
+    },
+    "reasoning": [
+      {
+        "zh": "msghdr 普通 iovec 与控制缓冲分开；cmsghdr 对齐需 CMSG_SPACE/CMSG_LEN，遍历用 CMSG_FIRSTHDR/NXTHDR。控制截断可能使协议信息不完整。",
+        "en": "msghdr separates payload iovec/control buffer; use CMSG_SPACE/LEN for alignment, FIRSTHDR/NXTHDR for iteration. Truncation can leave incomplete protocol data."
+      },
+      {
+        "zh": "接收者验证 level/type/长度/数量和 MSG_CTRUNC；拒绝不完整消息并按平台契约关闭已交付 fd。不能仅检查 payload 成功。",
+        "en": "Validate level/type/length/count and MSG_CTRUNC; reject incomplete message and close delivered fds per OS. Payload success alone isn't enough."
+      }
+    ],
+    "code": "ssize_t n=recvmsg(sock,&msg,flags);\nif(msg.msg_flags & MSG_CTRUNC){ /* close delivered fds; reject */ }",
+    "task": {
+      "zh": "设计接收恰好一个 fd 的协议，处理 0、2、截断、错误类型。",
+      "en": "Design exactly-one-fd receiver; handle zero, two, truncation, wrong type."
+    },
+    "expected": {
+      "zh": "仅符合协议的句柄交给业务，其余全部清理。",
+      "en": "Pass only conforming handle; clean all others."
+    }
+  },
+  "17-credentials": {
+    "scenario": {
+      "zh": "客户端消息自称 UID=0，但连接来自普通用户，代理如何授权？",
+      "en": "Client claims UID=0 but connection is unprivileged. How authorize?"
+    },
+    "reasoning": [
+      {
+        "zh": "请求字段是数据而非可信凭据；平台提供 SO_PEERCRED/getpeereid 或消息凭据，获取时点和含义不同。",
+        "en": "Request fields are data, not credentials; SO_PEERCRED/getpeereid/message credentials have platform-specific timing/meaning."
+      },
+      {
+        "zh": "可信身份映射到逐操作权限，结合服务目录、路径约束、最大请求和对象类型。对端 PID 可复用，不当长期身份。",
+        "en": "Map trusted identity to per-operation rights; enforce directory/path/size/type. Peer PID can be reused, not permanent identity."
+      }
+    ],
+    "code": "/* Linux: getsockopt(sock,SOL_SOCKET,SO_PEERCRED,...) */\n/* verify peer and authorize requested operation */",
+    "task": {
+      "zh": "设计普通用户只读白名单对象的授权流程。",
+      "en": "Design authorization for ordinary user read-only allowlisted objects."
+    },
+    "expected": {
+      "zh": "按内核身份与授权规则，拒绝自声明提权。",
+      "en": "Use kernel identity/policy; reject self-asserted escalation."
+    }
+  },
+  "17-broker": {
+    "scenario": {
+      "zh": "代理收到 ../../secret 或指向目录外的符号链接，如何避免越界？",
+      "en": "A broker receives ../../secret or symlink outside root. How prevent escape?"
+    },
+    "reasoning": [
+      {
+        "zh": "字符串前缀比较不等于路径解析安全，O_NOFOLLOW 只针对最终组件。先限制允许名字格式，在可信 dirfd 下解析。",
+        "en": "String prefix isn't safe path resolution; O_NOFOLLOW only final component. Restrict allowed name format and resolve under trusted dirfd."
+      },
+      {
+        "zh": "对多级路径需要受控逐组件检查或 Linux openat2 RESOLVE_* 等明确约束；打开后 fstat 检查实际对象与访问模式，最小权限 fd 传递。",
+        "en": "Nested paths need controlled component traversal or Linux openat2 RESOLVE_* constraints; fstat actual object/mode and pass minimum rights."
+      }
+    ],
+    "code": "/* allow one component only; reject '/', '.', '..' */\nfd=openat(rootfd,name,O_RDONLY|O_NOFOLLOW|O_CLOEXEC);",
+    "task": {
+      "zh": "在普通用户私有临时目录准备文件和链接，写出合法/拒绝用例。",
+      "en": "In unprivileged temp dir, define valid and rejected paths including links."
+    },
+    "expected": {
+      "zh": "不能逃出可信目录，也不授予不需要的访问模式。",
+      "en": "No escape from trusted root or excess access rights."
+    }
+  },
+  "17-protocol": {
+    "scenario": {
+      "zh": "代理响应错误状态却携带 fd，接收方应继续使用吗？",
+      "en": "Broker response reports error but carries an fd. Should receiver use it?"
+    },
+    "reasoning": [
+      {
+        "zh": "响应状态、消息版本、请求 ID、长度和控制消息应一致。错误响应不应携带成功句柄，流式并发还需对应关系。",
+        "en": "Response status/version/request ID/length/ancillary data must agree. Error response should not carry success handle; concurrent streams need correlation."
+      },
+      {
+        "zh": "协议违例时拒绝、关闭所有已收到的 fd，按策略关闭或恢复连接。发送方/接收方所有权与断连未知结果明确区分。",
+        "en": "On protocol violation reject, close all received fds and close/reset connection per policy. Specify sender/receiver ownership and disconnect uncertainty."
+      }
+    ],
+    "code": "/* expected: status==OK iff exactly one validated fd */\nif(!valid){close_received_fds(); return PROTOCOL_ERROR;}",
+    "task": {
+      "zh": "定义合法成功、普通错误、额外 fd、缺失 fd、错误 ID 五种响应。",
+      "en": "Define valid success, ordinary error, extra/missing fd and wrong ID responses."
+    },
+    "expected": {
+      "zh": "只有合法成功进入业务；其他清理资源。",
+      "en": "Only valid success enters business; all other paths clean resources."
+    }
+  },
+  "17-boundary": {
+    "scenario": {
+      "zh": "最小权限文件代理已经能传 fd，为什么不能直接以 root 部署？",
+      "en": "A minimal fd broker works. Why not deploy it as root?"
+    },
+    "reasoning": [
+      {
+        "zh": "权限分离缩小高权限代码，但安全取决于身份、路径解析、资源上限、消息校验、生命周期和异常处理全部成立。",
+        "en": "Privilege separation shrinks privileged code but depends on identity, path resolution, bounds, framing, lifetime and error handling."
+      },
+      {
+        "zh": "教学代理只在普通权限中验证机制。生产还需沙盒、审计、威胁建模、平台安全约束和对抗测试，不因正常路径通过就认为安全。",
+        "en": "Teaching broker verifies mechanics as ordinary user. Production needs sandbox/audit/threat modeling/platform controls/adversarial tests, not just happy path."
+      }
+    ],
+    "code": "/* test: valid file, missing, link, too long, extra fd, disconnect */",
+    "task": {
+      "zh": "设计重复100次请求及恶意长度的测试，统计 fd 是否回到基线。",
+      "en": "Test 100 repeated requests and oversized length; check fd returns to baseline."
+    },
+    "expected": {
+      "zh": "功能、授权和资源回收是不同验收维度。",
+      "en": "Function, authorization and cleanup are separate acceptance dimensions."
+    }
+  },
+  "17-unique": {
+    "scenario": {
+      "zh": "两个客户端连接同一个 UNIX socket 地址，服务端如何区分消息？",
+      "en": "Two clients connect to one UNIX socket address. How distinguish messages?"
+    },
+    "reasoning": [
+      {
+        "zh": "listen 维护入口，accept 返回每个独立连接，消息流与 fd 分离。客户端不必绑定路径，若需要命名则用私有目录。",
+        "en": "Listener is entry; each accept returns distinct connected stream/fd. Clients need not bind path unless protocol requires names; use private directory."
+      },
+      {
+        "zh": "对端路径不能替代凭据，连接上下文保存解析状态、身份和输出缓冲，关闭一个连接不关闭监听。",
+        "en": "Peer path isn't identity; connection state holds parser, credentials and output. Closing one doesn't close listener."
+      }
+    ],
+    "code": "int a=accept(listener,NULL,NULL);\nint b=accept(listener,NULL,NULL);",
+    "task": {
+      "zh": "画出两个客户端和两个已连接 fd，预测各自发送的 A/B 到哪里。",
+      "en": "Draw two clients/two accepted fds; predict where A/B arrive."
+    },
+    "expected": {
+      "zh": "每个 fd 仅收对应连接的字节。",
+      "en": "Each fd receives its own connection's bytes."
+    }
+  },
+  "18-line": {
+    "scenario": {
+      "zh": "按退格时终端显示变化，但应用还未调用 read，谁处理了它？",
+      "en": "Backspace changes display before app calls read. Who handled it?"
+    },
+    "reasoning": [
+      {
+        "zh": "终端模拟器负责输入和显示，内核行规程按 termios 进行回显、擦除、特殊字符和行边界处理。规范模式应用可只接收到处理后的行。",
+        "en": "Emulator handles display/input; kernel line discipline applies termios echo/erase/special chars/line boundaries. Canonical apps may receive only processed line."
+      },
+      {
+        "zh": "输出 OPOST 等可转换换行，pipe 无终端行规程。区分设备、驱动、模拟器、shell 与应用。",
+        "en": "Output OPOST may transform newline; pipes lack discipline. Distinguish device, driver, emulator, shell and app."
+      }
+    ],
+    "code": "stty -a\n# observe only in interactive terminal",
+    "task": {
+      "zh": "按退格和回车观察输入显示，再解释何时应用获得行。",
+      "en": "Observe backspace/enter in terminal; explain when app receives line."
+    },
+    "expected": {
+      "zh": "行规程可在应用读取前处理和回显。",
+      "en": "Line discipline can process/echo before application read."
+    }
+  },
+  "18-attributes": {
+    "scenario": {
+      "zh": "关闭 ECHO 后 read 仍要等回车，应该修改哪个标志？",
+      "en": "After disabling ECHO, read still waits for Enter. Which flag controls that?"
+    },
+    "reasoning": [
+      {
+        "zh": "termios 分输入、输出、控制、本地标志和控制字符。ECHO 只回显，ICANON 控制规范模式；ISIG 控制信号字符。",
+        "en": "termios separates input/output/control/local flags and control chars. ECHO only echo, ICANON canonical mode, ISIG signal chars."
+      },
+      {
+        "zh": "tcgetattr 保存原配置，修改副本后 tcsetattr 选择立即、排空或丢弃未读输入；串口速率使用 cfsetispeed/cfsetospeed 等。",
+        "en": "Save via tcgetattr, modify copy, choose immediate/drain/flush with tcsetattr; serial rates use cfsetispeed/cfsetospeed."
+      }
+    ],
+    "code": "struct termios original, changed;\ntcgetattr(fd,&original); changed=original;\nchanged.c_lflag &= ~ICANON; /* restore after use */",
+    "task": {
+      "zh": "用独立 PTY 分别切换 ECHO/ICANON，比较输入回显与读取时机。",
+      "en": "Use isolated PTY to toggle ECHO/ICANON separately."
+    },
+    "expected": {
+      "zh": "回显与行边界独立；必须保存恢复配置。",
+      "en": "Echo and line boundary independent; save and restore."
+    }
+  },
+  "18-characters": {
+    "scenario": {
+      "zh": "Ctrl-D 是否就是向程序发送一个固定 EOF 字节？",
+      "en": "Is Ctrl-D a fixed EOF byte sent to the application?"
+    },
+    "reasoning": [
+      {
+        "zh": "规范模式 VEOF 是可配置特殊字符，空行时 read 可返回0，已有字节时释放已积累数据，不一定传递 VEOF 字节。",
+        "en": "Canonical VEOF is configurable; empty line can yield read zero, accumulated bytes can be released without passing VEOF itself."
+      },
+      {
+        "zh": "ISIG 下 VINTR/VQUIT/VSUSP 可向前台组生成信号；IXON/IXOFF 可能解释流控字符。关闭对应标志后语义改变。",
+        "en": "With ISIG, VINTR/VQUIT/VSUSP signal foreground group; IXON/IXOFF may interpret flow control. Changing flags changes semantics."
+      }
+    ],
+    "code": "stty -a\n# inspect eof, intr, susp and flags",
+    "task": {
+      "zh": "预测 abc 后 Ctrl-D 与空行 Ctrl-D 的读取差异。",
+      "en": "Predict abc then Ctrl-D vs Ctrl-D on empty line."
+    },
+    "expected": {
+      "zh": "前者可交付 abc，后者可让当前 read 返回0。",
+      "en": "First may deliver abc, second may return zero."
+    }
+  },
+  "18-control": {
+    "scenario": {
+      "zh": "想切换终端设置，既要输出排空又不想丢未读输入，如何选择？",
+      "en": "Need to change settings after draining output without losing unread input. Which option?"
+    },
+    "reasoning": [
+      {
+        "zh": "TCSANOW 立即修改；TCSADRAIN 等待输出排空；TCSAFLUSH 还丢弃未读输入。tcdrain 与 tcflush 分别等待或丢弃驱动队列。",
+        "en": "TCSANOW immediate, TCSADRAIN waits for output, TCSAFLUSH also discards unread input. tcdrain/tcflush wait or discard driver queues."
+      },
+      {
+        "zh": "tcflow 控制暂停/恢复，tcsendbreak 面向串行设备。终端排空不等于 fsync 持久化。",
+        "en": "tcflow controls stop/start; tcsendbreak targets serial devices. Terminal drain is not fsync durability."
+      }
+    ],
+    "code": "tcsetattr(fd,TCSADRAIN,&new_attrs); /* check */",
+    "task": {
+      "zh": "为保留正在输入的密码与命令，解释为何不能盲目使用 TCSAFLUSH。",
+      "en": "Explain why TCSAFLUSH shouldn't be used blindly when preserving unread input."
+    },
+    "expected": {
+      "zh": "它可能丢弃未读输入；选择符合需求的操作。",
+      "en": "It may discard unread input; select intended behavior."
+    }
+  },
+  "18-identify": {
+    "scenario": {
+      "zh": "stdin 重定向为文件，CLI 为什么仍能从 /dev/tty 请求交互确认？",
+      "en": "Why can a CLI read /dev/tty with stdin redirected to a file?"
+    },
+    "reasoning": [
+      {
+        "zh": "标准输入 fd 与控制终端是独立概念。isatty 检查指定 fd；/dev/tty 通常引用进程控制终端，可能不存在。",
+        "en": "Standard input and controlling terminal differ. isatty checks given fd; /dev/tty usually references controlling terminal and may be absent."
+      },
+      {
+        "zh": "窗口大小经 ioctl 获取，SIGWINCH 通知变化；TERM/terminfo 描述显示能力。非交互输入要明确降级，不能假定控制终端可用。",
+        "en": "Window size via ioctl and SIGWINCH notification; TERM/terminfo describe display. Handle noninteractive fallbacks."
+      }
+    ],
+    "code": "test -t 0 && echo tty || echo redirected\n# interactive only: stty size",
+    "task": {
+      "zh": "分别从真实终端、管道和无控制终端进程测试，解释结果。",
+      "en": "Compare real tty, pipe and no-controlling-terminal process."
+    },
+    "expected": {
+      "zh": "stdin 非 tty 不证明没有控制终端。",
+      "en": "Non-tty stdin doesn't prove no controlling terminal."
+    }
+  },
+  "18-restore": {
+    "scenario": {
+      "zh": "程序切换 raw 模式后崩溃，当前终端没有回显，如何处理？",
+      "en": "Raw-mode app crashes, terminal no longer echoes. How handle?"
+    },
+    "reasoning": [
+      {
+        "zh": "终端属性属于设备状态，进程退出不自动恢复原配置。进入模式前保存 termios，正常、错误、受控信号退出统一恢复。",
+        "en": "Attributes belong to terminal device; process exit need not restore. Save termios before changes and restore on normal/error/controlled signal exit."
+      },
+      {
+        "zh": "handler 只通知，主循环恢复；SIGKILL 无法捕获，因此仍需要用户恢复方法。stty sane 恢复常见配置而非原始精确值。",
+        "en": "Handler notifies main for restoration; SIGKILL uncatchable, so user fallback needed. stty sane restores common settings, not exact original."
+      }
+    ],
+    "code": "# recovery if your terminal is unusable:\nstty sane",
+    "task": {
+      "zh": "在独立 PTY 测试正常退出与异常退出，确认父 shell 不受影响。",
+      "en": "Test normal/error exits in isolated PTY, not parent terminal."
+    },
+    "expected": {
+      "zh": "统一清理路径且明确无法恢复的异常边界。",
+      "en": "Central cleanup with explicit uncatchable failure boundary."
+    }
+  },
+  "18-stty": {
+    "scenario": {
+      "zh": "只看 TERM=xterm 能否确定实际窗口宽度及颜色支持？",
+      "en": "Does TERM=xterm establish real window width and color support?"
+    },
+    "reasoning": [
+      {
+        "zh": "TERM 是能力声明，terminfo 提供控制序列数据库；窗口尺寸是设备当前状态，通常用 TIOCGWINSZ 查询。二者不同。",
+        "en": "TERM declares capabilities; terminfo provides control sequences. Window size is current device state, commonly TIOCGWINSZ. They differ."
+      },
+      {
+        "zh": "stty -a 观察行规程，-g 可保存表示；curses 依据能力组织屏幕更新。不要用环境变量替代真实查询和降级。",
+        "en": "stty -a observes discipline, -g saves representation; curses uses capabilities for screen updates. Don't replace actual queries/fallbacks with env."
+      }
+    ],
+    "code": "stty -a\nstty size\nprintf 'TERM=%s\\n' \"$TERM\"",
+    "task": {
+      "zh": "在交互终端调整窗口后比较 size 与 TERM，说明两者变化条件。",
+      "en": "Resize interactive terminal, compare size and TERM."
+    },
+    "expected": {
+      "zh": "size 可变化，TERM 通常不变。",
+      "en": "Size may change while TERM usually stays the same."
+    }
+  },
+  "19-allocate": {
+    "scenario": {
+      "zh": "只调用 posix_openpt 后为什么不能保证 slave 可立即打开？",
+      "en": "Why doesn't posix_openpt alone guarantee the slave can be opened?"
+    },
+    "reasoning": [
+      {
+        "zh": "posix_openpt 打开 master，grantpt/unlockpt 准备 slave，ptsname 获取对应路径。每一步都可能失败，按取得顺序清理。",
+        "en": "posix_openpt opens master; grantpt/unlockpt prepare slave, ptsname identifies it. Each may fail; clean acquired resources."
+      },
+      {
+        "zh": "openpty/forkpty 是平台提供的便捷封装，链接和语义需核对。ptsname 可能复用存储，多线程需安全变体或复制。",
+        "en": "openpty/forkpty are platform wrappers; check link/semantics. ptsname may reuse storage; copy or use safe variant."
+      }
+    ],
+    "code": "int m=posix_openpt(O_RDWR|O_NOCTTY);\n/* grantpt; unlockpt; ptsname; open slave; check each */",
+    "task": {
+      "zh": "用 Python pty.openpty 观察两个 fd 及 os.ttyname(slave)。",
+      "en": "Use pty.openpty and inspect descriptors/os.ttyname(slave)."
+    },
+    "expected": {
+      "zh": "两端不同 fd，slave 对应终端设备。",
+      "en": "Distinct fds, slave names terminal device."
+    }
+  },
+  "19-child": {
+    "scenario": {
+      "zh": "子进程 isatty(0) 为真却无法使用作业控制，原因？",
+      "en": "Child isatty(0) true but job control fails. Why?"
+    },
+    "reasoning": [
+      {
+        "zh": "slave 接到标准输入说明 fd 指向终端，不证明它是控制终端。控制终端与 session/前台 PGID 关联。",
+        "en": "Slave stdin shows terminal fd, not controlling-terminal ownership. Controlling tty relates to session/foreground PGID."
+      },
+      {
+        "zh": "子通常 setsid 后打开或显式取得 slave（平台依赖），dup2 0/1/2，关闭多余端，再 exec。父只保留 master、回收子进程。",
+        "en": "Child typically setsid then acquires slave per OS, dup2s 0/1/2, closes extra ends, execs. Parent retains master and reaps."
+      }
+    ],
+    "code": "setsid();\n/* acquire slave as controlling tty; dup2; exec */",
+    "task": {
+      "zh": "列出 isatty、tcgetpgrp、getsid 分别观察的事实。",
+      "en": "List facts observed by isatty, tcgetpgrp, getsid."
+    },
+    "expected": {
+      "zh": "设备类型、前台组、会话 ID 不能相互替代。",
+      "en": "Device type, foreground group and session ID aren't interchangeable."
+    }
+  },
+  "19-relay": {
+    "scenario": {
+      "zh": "PTY 子进程退出后，代理立即 close master 可能有什么问题？",
+      "en": "What can go wrong closing master immediately after child exits?"
+    },
+    "reasoning": [
+      {
+        "zh": "子进程结束时可能仍有内核输出待转发，退出状态不等于 I/O 排空。master 最终可能 EOF 或 EIO，平台行为不同。",
+        "en": "Child exit may leave buffered output; status isn't I/O drain. Master may eventually return EOF or EIO depending on OS."
+      },
+      {
+        "zh": "代理用 poll 和非阻塞双向缓冲处理短写、EAGAIN、背压，按有界策略排空并 waitpid。PTY 不必支持 socket 式半关闭。",
+        "en": "Relay uses poll/nonblocking duplex buffers, partial I/O/EAGAIN/backpressure, bounded drain and waitpid. PTY need not support socket half-close."
+      }
+    ],
+    "code": "/* child status received */\n/* drain master output to EOF/EIO or deadline, then close */",
+    "task": {
+      "zh": "测试短命命令产生大段输出，判断只等待退出是否足够。",
+      "en": "Test a short-lived command with large output; is wait alone enough?"
+    },
+    "expected": {
+      "zh": "还需验证完整转发和有界关闭。",
+      "en": "Also verify complete relay and bounded closure."
+    }
+  },
+  "19-resize": {
+    "scenario": {
+      "zh": "远端全屏程序未随本地终端缩放，缺少哪个消息路径？",
+      "en": "Remote full-screen app doesn't resize with local terminal. Which path missing?"
+    },
+    "reasoning": [
+      {
+        "zh": "本地窗口大小变化可触发 SIGWINCH，代理查询 TIOCGWINSZ，把尺寸传播到远端 PTY slave 的 TIOCSWINSZ。",
+        "en": "Local resize can trigger SIGWINCH; relay queries TIOCGWINSZ and propagates via TIOCSWINSZ to remote PTY slave."
+      },
+      {
+        "zh": "本地 raw 模式避免重复行规程，输入由远端 slave 解释；退出恢复本地属性。会话原始字节可能包含秘密，不默认录制。",
+        "en": "Local raw avoids double discipline; remote slave interprets input; restore local settings on exit. Raw sessions may contain secrets; don't record by default."
+      }
+    ],
+    "code": "/* main loop handles resize notification */\nioctl(local,TIOCGWINSZ,&ws);\nioctl(master,TIOCSWINSZ,&ws);",
+    "task": {
+      "zh": "设计窗口变化与子退出同时发生时的资源检查。",
+      "en": "Design resource checks when resize and child exit race."
+    },
+    "expected": {
+      "zh": "验证 master 生命周期，失败时安全清理。",
+      "en": "Validate master lifetime and clean safely on failure."
+    }
+  },
+  "19-usage": {
+    "scenario": {
+      "zh": "通过 PTY 传输二进制文件为什么可能损坏数据？",
+      "en": "Why can binary file transfer through a PTY corrupt bytes?"
+    },
+    "reasoning": [
+      {
+        "zh": "PTY 具有终端语义，行规程可能转换 LF/CRLF、回显、处理控制字符。即使应用只写字节，端点配置也影响数据。",
+        "en": "PTY has terminal semantics; discipline may transform LF/CRLF, echo or process control chars. Endpoint config matters even for raw app writes."
+      },
+      {
+        "zh": "SSH/容器交互模式需要终端能力，但机器协议、二进制流通常使用无 PTY 的透明通道。终端分配不是隔离或授权。",
+        "en": "SSH/container interaction needs terminal capability; machine protocols/binary use no-PTY transparent channels. Terminal allocation isn't isolation/auth."
+      }
+    ],
+    "code": "python3 - <<'PY'\nimport os,pty\nm,s=pty.openpty();os.write(s,b'A\\n');print(repr(os.read(m,16)));os.close(m);os.close(s)\nPY",
+    "task": {
+      "zh": "比较普通 pipe 的 A\\n 与 PTY 输出，说明差异由何层产生。",
+      "en": "Compare pipe A\\n and PTY output, identify transformation layer."
+    },
+    "expected": {
+      "zh": "常见 PTY 输出 A\\r\\n，由终端输出处理。",
+      "en": "Common PTY output A\\r\\n comes from terminal output processing."
+    }
+  },
+  "19-test": {
+    "scenario": {
+      "zh": "PTY 代理只验证子退出码0，为什么测试覆盖不足？",
+      "en": "Why is checking only PTY child exit code zero insufficient?"
+    },
+    "reasoning": [
+      {
+        "zh": "退出码仅表示子程序状态，不能保证转发完整、关闭无挂起或窗口传播。PTY 与子进程是不同资源生命周期。",
+        "en": "Exit code only describes child status, not complete relay, no hangs or resize. PTY and child lifetimes differ."
+      },
+      {
+        "zh": "测试真实 PTY、交互输入、CRLF、窗口、大输出/慢消费者、异常退出和父端恢复；每项有 deadline，区分 Linux EIO/EOF 等差异。",
+        "en": "Test actual PTY, interactive input, CRLF, resize, large output/slow peer, abnormal exit and restoration. Bound each, account for EIO/EOF differences."
+      }
+    ],
+    "code": "/* assert: output bytes, exit status, closure and restored tty */",
+    "task": {
+      "zh": "给出四项独立断言，而非一个 exit==0。",
+      "en": "Write four independent assertions rather than just exit==0."
+    },
+    "expected": {
+      "zh": "字节完整、退出码传递、有界结束、终端恢复。",
+      "en": "Complete bytes, propagated status, bounded completion, restored tty."
+    }
+  },
+  "20-api": {
+    "scenario": {
+      "zh": "get 返回空字符串，如何区分键不存在与值为空？",
+      "en": "How distinguish missing key from stored empty value?"
+    },
+    "reasoning": [
+      {
+        "zh": "数据库 API 明确 found/not-found/error 状态与长度、缓冲所有权。内容值本身不能兼任状态码。",
+        "en": "Define found/not-found/error status and length/buffer ownership. Payload can't double as status."
+      },
+      {
+        "zh": "put 的 insert/replace/upsert、delete 和迭代有独立契约；open 验证版本，close 释放资源。并发和持久化成功点明确文档化。",
+        "en": "Define insert/replace/upsert/delete/iteration contracts; open validates version, close releases. Document concurrency and durability acknowledgement."
+      }
+    ],
+    "code": "enum result { FOUND, NOT_FOUND, ERROR };\n/* get(key,&value,&length) returns result */",
+    "task": {
+      "zh": "使用 KV 项目分别 put empty ''、get empty、get missing，比较结果。",
+      "en": "Run KV project: put empty '', get empty, get missing; compare outcomes."
+    },
+    "expected": {
+      "zh": "空值是 FOUND 且长度0；不存在是独立状态。",
+      "en": "Empty value FOUND length0; missing separate status."
+    }
+  },
+  "20-layout": {
+    "scenario": {
+      "zh": "磁盘索引保存 offset=1000,len=200，文件大小1100，如何判断？",
+      "en": "Disk index offset1000,len200, file size1100. What now?"
+    },
+    "reasoning": [
+      {
+        "zh": "索引保存键到数据位置的映射；不能直接信任磁盘字段。用 len<=size-off 避免 offset+len 溢出并验证范围。",
+        "en": "Index maps keys to data locations; do not trust disk fields. Use len<=size-off to avoid overflow and validate range."
+      },
+      {
+        "zh": "记录格式定义 magic/version、字节序、长度上限与校验。pread/pwrite 访问明确位置避免共享偏移，损坏记录不能触发任意分配。",
+        "en": "Define magic/version/endian/size cap/checksum. pread/pwrite avoid shared offset; corrupt records must not cause arbitrary allocation."
+      }
+    ],
+    "code": "if(off<0 || off>size || len>size-off) return CORRUPT;\n/* then pread bounded length */",
+    "task": {
+      "zh": "针对负 offset、超大 len、完整边界和越界分别设计测试。",
+      "en": "Test negative offset, huge length, exact boundary and out-of-range."
+    },
+    "expected": {
+      "zh": "越界或溢出风险在读取前拒绝。",
+      "en": "Reject invalid bounds/overflow before reading."
+    }
+  },
+  "20-hash": {
+    "scenario": {
+      "zh": "两个键哈希相同，是否可以覆盖第一条记录？",
+      "en": "Two keys share hash. Can second overwrite first?"
+    },
+    "reasoning": [
+      {
+        "zh": "哈希只是桶或候选索引，不是键身份。碰撞链/开放寻址需比较完整键。更新同键才替换逻辑值。",
+        "en": "Hash chooses bucket/candidate, not identity. Collision chains/open addressing compare full keys. Only same key updates value."
+      },
+      {
+        "zh": "删除可用 tombstone 或空闲链；空间复用需协调读者与索引，压缩需保留最新版本并原子发布。锁保护并发但不等于 crash safety。",
+        "en": "Deletion may use tombstone/free list; reclamation coordinates readers/index; compaction preserves latest version and publishes atomically. Locks don't give crash safety."
+      }
+    ],
+    "code": "bucket=hash(key)%N;\nfor(e=buckets[bucket];e;e=e->next) if(key_equal(e,key)) break;",
+    "task": {
+      "zh": "设 N=4，hash(A)=1、hash(B)=5，绘制同桶碰撞链及删除 A 后查找 B。",
+      "en": "N=4, hash(A)=1, hash(B)=5. Draw collision chain and lookup B after deleting A."
+    },
+    "expected": {
+      "zh": "两键同桶仍分别存储，删除 A 不影响 B。",
+      "en": "Both distinct keys remain in same bucket; deleting A doesn't remove B."
+    }
+  },
+  "20-locking": {
+    "scenario": {
+      "zh": "数据库读者先锁 index 再锁 data，写者反序，存在什么风险？",
+      "en": "DB reader locks index then data, writer reverse. What risk?"
+    },
+    "reasoning": [
+      {
+        "zh": "多个锁保护跨文件不变量；反序获取可形成循环等待。统一锁顺序或先采用单全局读写锁建立正确基线。",
+        "en": "Multiple locks protect cross-file invariants; reversed acquisition can deadlock. Use global order or baseline global read/write lock."
+      },
+      {
+        "zh": "跨进程 POSIX 记录锁有进程关联及 close 语义，线程内也需同步。锁防协作进程并发破坏，不能保证掉电事务。",
+        "en": "POSIX process locks have process/close semantics; threads also require synchronization. Locks prevent cooperating races, not power-loss transaction failures."
+      }
+    ],
+    "code": "/* always acquire index then data; release reverse */",
+    "task": {
+      "zh": "画出等待图并改成统一顺序；检查失败路径是否释放前一个锁。",
+      "en": "Draw wait graph, unify order, verify failure releases first lock."
+    },
+    "expected": {
+      "zh": "消除该循环等待且维护一致性。",
+      "en": "Remove that wait cycle and preserve consistency."
+    }
+  },
+  "20-benchmark": {
+    "scenario": {
+      "zh": "关闭 fsync 后 KV 吞吐变高，能否与同步方案直接比较？",
+      "en": "Can fsync-disabled KV throughput be compared directly with synced writes?"
+    },
+    "reasoning": [
+      {
+        "zh": "不同持久性保证不是同等工作负载。固定数据量、读写比、值大小、键分布、并发、冷热缓存和同步策略。",
+        "en": "Different durability promises aren't equivalent workloads. Fix data, mix, payload, key distribution, concurrency, cache and sync policy."
+      },
+      {
+        "zh": "测吞吐、尾延迟、文件增长、锁竞争和恢复时间；批量同步摊薄开销但增加确认延迟和未确认窗口。",
+        "en": "Measure throughput/tails/file growth/lock contention/recovery; batch sync amortizes cost but increases ack latency and unacknowledged window."
+      }
+    ],
+    "code": "# compare same guarantee and workload\n# record operations/s, p50/p95/p99, recovery time",
+    "task": {
+      "zh": "设计每条同步与每10条批量确认的对照，说明成功时点。",
+      "en": "Design per-record sync vs batch-of-10 ack comparison and define success point."
+    },
+    "expected": {
+      "zh": "确认只在相应提交边界之后；不可把未确认吞吐当持久吞吐。",
+      "en": "Ack after corresponding commit boundary; unacknowledged throughput isn't durable throughput."
+    }
+  },
+  "20-implementation": {
+    "scenario": {
+      "zh": "日志尾部只有半条记录，与中间完整记录校验失败，应该同样截断吗？",
+      "en": "Should incomplete tail and complete interior checksum failure both be truncated?"
+    },
+    "reasoning": [
+      {
+        "zh": "不完整尾部可根据追加协议丢弃，因最后一次写可能中断；完整记录校验失败可能表示介质/程序损坏，后面有已确认记录。",
+        "en": "Partial tail may be discarded by append protocol after interrupted write; complete corruption may indicate storage/program fault and later acked records."
+      },
+      {
+        "zh": "恢复先校验格式、重建索引，损坏中间记录应报错而非静默清除。测试进程退出/截断不等价于硬件掉电。",
+        "en": "Validate format/rebuild index; report interior corruption rather than silently erase. Process exit/truncation tests aren't hardware power-loss certification."
+      }
+    ],
+    "code": "# run KV project tests for partial-tail and interior corruption",
+    "task": {
+      "zh": "执行 KV 的截断恢复和损坏检测，比较退出状态。",
+      "en": "Run KV tail recovery and corruption detection; compare exits."
+    },
+    "expected": {
+      "zh": "尾部按协议恢复，中间损坏显式失败。",
+      "en": "Recover tail per protocol; fail explicitly on interior corruption."
+    }
+  },
+  "20-central": {
+    "scenario": {
+      "zh": "多个进程都直接访问 KV 与通过单一服务访问，怎样取舍？",
+      "en": "How choose direct multi-process KV vs one owning server?"
+    },
+    "reasoning": [
+      {
+        "zh": "直接访问减少 IPC，但每个进程遵守同一磁盘格式、锁、缓存失效和恢复协议。集中式服务拥有文件，可统一索引和串行写。",
+        "en": "Direct access reduces IPC but all processes share format/locks/cache invalidation/recovery. Central server owns files and can centralize indexes/serialized writes."
+      },
+      {
+        "zh": "集中式引入协议、远端不确定结果和单服务故障边界；分散式有复杂同步。根据吞吐、隔离、运维和一致性选，不把集中式等同持久。",
+        "en": "Central adds protocol/unknown outcomes/service failure boundary; decentralized adds synchronization. Choose by throughput/isolation/ops/consistency; central isn't automatically durable."
+      }
+    ],
+    "code": "/* decentralized: lock -> file operation -> unlock */\n/* centralized: request -> server commit -> response */",
+    "task": {
+      "zh": "为同机多读多写设计两种架构的缓存与故障恢复策略。",
+      "en": "Design cache/recovery for both architectures under local concurrent access."
+    },
+    "expected": {
+      "zh": "明确文件所有者与提交点，避免重复协议。",
+      "en": "Specify file owner and commit point, avoid conflicting protocols."
+    }
+  },
+  "21-ipp": {
+    "scenario": {
+      "zh": "HTTP 200 是否证明 IPP 打印已经完成？",
+      "en": "Does HTTP 200 prove IPP print completion?"
+    },
+    "reasoning": [
+      {
+        "zh": "IPP 在 HTTP(S) 消息中使用二进制操作、请求 ID、属性组和状态。HTTP 成功只是承载层响应；IPP operation status 与 job-state 独立。",
+        "en": "IPP uses binary operation/request ID/attribute groups/status over HTTP(S). HTTP success is transport response; IPP status and job-state separate."
+      },
+      {
+        "zh": "打印机可接受作业后处于 pending/processing/held 等状态，设备完成需进一步查询。模拟 JSON 服务不是 IPP 实现，真实协议看 RFC。",
+        "en": "Printer may accept then be pending/processing/held; completion needs status lookup. Mock JSON isn't IPP; real protocol follows RFC."
+      }
+    ],
+    "code": "/* inspect HTTP status, IPP status-code, job-id and job-state */",
+    "task": {
+      "zh": "解释 HTTP 200 + IPP client-error 与 IPP successful + job pending。",
+      "en": "Explain HTTP 200 + IPP client-error vs IPP successful + pending job."
+    },
+    "expected": {
+      "zh": "前者操作失败；后者已接受但未证明完成。",
+      "en": "First operation failed; second accepted but not proven complete."
+    }
+  },
+  "21-client": {
+    "scenario": {
+      "zh": "客户端使用相同 job ID 重试但 payload 不同，服务端怎样处理？",
+      "en": "Retry same job ID with different payload. How should server handle it?"
+    },
+    "reasoning": [
+      {
+        "zh": "稳定 ID 应绑定请求身份与内容摘要；相同内容重试可返回原状态，不同内容是冲突，不能静默覆盖旧任务。",
+        "en": "Stable ID binds identity/payload digest; same payload retries return prior state; differing payload conflicts, not silent overwrite."
+      },
+      {
+        "zh": "客户端分阶段处理连接、短写、响应边界及超时。未确认不等于未执行，保存 ID 并查询，重试预算有界。",
+        "en": "Client handles connect/partial write/response framing/deadline separately. Unacknowledged isn't unexecuted; retain ID/query and bound retries."
+      }
+    ],
+    "code": "if(existing && digest!=old_digest) return CONFLICT;\nif(existing) return existing_status;",
+    "task": {
+      "zh": "运行 spool 项目相同 ID 相同内容与不同内容两种提交。",
+      "en": "Run spool project same-ID same-payload vs different-payload submissions."
+    },
+    "expected": {
+      "zh": "前者返回原状态，后者拒绝冲突。",
+      "en": "First returns old state; second conflicts."
+    }
+  },
+  "21-spool": {
+    "scenario": {
+      "zh": "worker 为什么不应扫描正在写入的 spool 文件？",
+      "en": "Why shouldn't worker scan a spool file being written?"
+    },
+    "reasoning": [
+      {
+        "zh": "接收方写临时文件并验证完整内容，检查写入和 fsync，再原子发布到 ready 名称，按平台同步目录。worker 只处理已发布名字。",
+        "en": "Receiver writes temp, validates content, checks writes/fsync, atomically publishes ready name and syncs directory per platform. Worker sees only published names."
+      },
+      {
+        "zh": "rename 可覆盖目标，去重需独立仲裁；磁盘满或同步失败不能确认。临时文件清理必须验证归属和状态。",
+        "en": "rename may overwrite, so dedup needs arbitration; never ack failed sync/full disk. Clean temps only with verified ownership/state."
+      }
+    ],
+    "code": "write_temp(); fsync(tempfd);\nrename(temp,ready); fsync(dirfd); /* all checked */",
+    "task": {
+      "zh": "推演崩溃发生在写临时文件、发布后、同步目录后的可见/持久区别。",
+      "en": "Trace crash before complete temp, after publish, after directory sync."
+    },
+    "expected": {
+      "zh": "只有符合提交协议的任务才能确认；未确认结果仍可能存在。",
+      "en": "Ack only under commit protocol; unacknowledged may still exist."
+    }
+  },
+  "21-worker": {
+    "scenario": {
+      "zh": "两个 worker 同时扫描 queued 目录，怎样保证同一任务不被同时领取？",
+      "en": "How prevent two workers claiming the same queued job simultaneously?"
+    },
+    "reasoning": [
+      {
+        "zh": "扫描只是观察，不是领取。领取通过锁、事务条件更新或适当原子名字变更仲裁，仅胜者进入 running。",
+        "en": "Scanning is observation, not claim. Claim via lock/conditional transaction/suitable atomic naming; only winner enters running."
+      },
+      {
+        "zh": "领取后崩溃需恢复，但 lease 超时并不证明远端没有执行。记录 attempt ID、结果和时间，限制队列、worker 与重试次数。",
+        "en": "After claim crash recover, but expired lease doesn't prove remote nonexecution. Persist attempt/outcome/time and bound queue/workers/retries."
+      }
+    ],
+    "code": "/* under lock */\nif(state==QUEUED){state=RUNNING;persist();}",
+    "task": {
+      "zh": "画出两个 worker 同时读取 queued 的时序，找出原子仲裁位置。",
+      "en": "Trace two workers observing queued; identify atomic arbitration point."
+    },
+    "expected": {
+      "zh": "只有成功条件更新的 worker 执行。",
+      "en": "Only successful conditional updater executes."
+    }
+  },
+  "21-shutdown": {
+    "scenario": {
+      "zh": "服务重启看到 running 作业，能否全部重置 queued？",
+      "en": "Restart finds running jobs. Can all return to queued?"
+    },
+    "reasoning": [
+      {
+        "zh": "running 只表示曾领取，不说明副作用阶段。若确定未发送，可重领；已发送且结果不明，需要权威查询或幂等协议。",
+        "en": "Running indicates claimed, not effect phase. Reclaim if known unsent; if sent/unknown, query or use idempotency."
+      },
+      {
+        "zh": "停止接收、排空有界工作、持久保留未完状态，监控队列深度、最老年龄、重试和错误类型。重启恢复应遵守同一状态机。",
+        "en": "Stop intake, drain bounded work, retain unfinished durable state and track depth/oldest age/retries/error kinds. Restart follows same state machine."
+      }
+    ],
+    "code": "if(known_unsent) requeue();\nelse reconcile(attempt_id);",
+    "task": {
+      "zh": "对比 worker 在远端接受前与接受后本地确认前退出的恢复行为。",
+      "en": "Compare crash before remote acceptance vs after acceptance before local ack."
+    },
+    "expected": {
+      "zh": "以可验证远端状态决定，不盲目恢复 queued。",
+      "en": "Decide from verifiable remote state, not blind requeue."
+    }
+  },
+  "21-integration": {
+    "scenario": {
+      "zh": "如何验证远端副作用不重复，又不真实打印文档？",
+      "en": "How verify no duplicate remote effects without printing real documents?"
+    },
+    "reasoning": [
+      {
+        "zh": "模拟远端按稳定 ID 持久记录接受操作，提供权威查询；服务端独立持久 spool，故障注入在发布、领取、远端接受后各边界。",
+        "en": "Mock remote persists acceptance by stable ID and supports authoritative lookup; service persists separate spool and injects faults at publish/claim/remote-accept boundaries."
+      },
+      {
+        "zh": "检查已确认任务可查询、不同内容 ID 冲突、同 ID 重试不重复副作用、重启状态可解释。真实 IPP 还需标准编码、认证和设备测试。",
+        "en": "Verify acknowledged jobs queryable, ID conflicts, same-ID retry dedup and explainable restart. Real IPP also needs standard encoding/auth/device tests."
+      }
+    ],
+    "code": "python3 spool.py --root spool work --lose-reply\npython3 spool.py --root spool recover",
+    "task": {
+      "zh": "按照项目说明完成提交、故障、恢复，检查 mock-remote 记录数。",
+      "en": "Follow project submit/crash/recover and inspect mock-remote records."
+    },
+    "expected": {
+      "zh": "同一 ID 仅有一条远端接受记录；不是物理设备 exactly-once 认证。",
+      "en": "One remote accept record per ID, not physical exactly-once certification."
+    }
+  },
+  "21-http": {
+    "scenario": {
+      "zh": "HTTP 响应声明 Content-Length=100，连接只传50字节即关闭，能否解析为成功？",
+      "en": "HTTP response claims Content-Length100, closes after50. Can parse as success?"
+    },
+    "reasoning": [
+      {
+        "zh": "HTTP 层必须先按协议确定完整头和消息边界，Content-Length 或 chunked 等不能混用错误语义；TCP recv 边界无关 HTTP 边界。",
+        "en": "HTTP layer must parse full headers/message framing; Content-Length/chunked follow protocol; TCP recv boundaries are unrelated."
+      },
+      {
+        "zh": "完整承载后再解析 IPP 状态与属性。实际客户端使用成熟 HTTP/TLS 库和有界消息/截止时间；不完整响应意味着结果未确认。",
+        "en": "Parse IPP status/attributes only after valid transport frame. Use mature HTTP/TLS libraries with size/deadlines; incomplete response leaves outcome unconfirmed."
+      }
+    ],
+    "code": "/* Content-Type: application/ipp */\n/* validate complete HTTP body before IPP decode */",
+    "task": {
+      "zh": "分别描述 200+完整 IPP 错误、200+截断 body、成功 IPP pending 作业。",
+      "en": "Compare 200/full IPP error, 200/truncated body, successful IPP pending job."
+    },
+    "expected": {
+      "zh": "应用失败、传输/协议失败且结果未知、作业接受未完成。",
+      "en": "Application failure, transport/protocol failure with unknown outcome, accepted not completed."
+    }
+  }
+}

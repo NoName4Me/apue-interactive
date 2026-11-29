@@ -49,3 +49,5 @@
 .figure{background:var(--paper);margin:14px 0 20px}.figure-head{background:var(--panel);font-size:11px}.archify-frame{height:380px}
 .chapter-index-row,.unit-index-row{padding:10px 0}.sidebar{background:var(--paper)}
 @media(max-width:690px){.reading main{padding-top:25px}.guide-tabs button{flex:1 1 45%;padding:10px}.guide-body{padding:14px 12px 8px}.guide-foot{padding:10px 12px}.lesson-opening>p:nth-child(2){font-size:18px}.reading h2{margin-top:26px}.archify-frame{height:330px}}
+
+@layer learning{.worked-case{border:1px solid var(--line);border-radius:16px;padding:clamp(15px,3vw,26px);margin:16px 0 28px;min-width:0}.case-opening{padding-bottom:12px;border-bottom:1px solid var(--line)}.case-opening>p:last-child{font-size:1.08rem;line-height:1.7;margin:8px 0}.case-reasoning{padding-left:1.5em;display:grid;gap:12px;line-height:1.8}.case-task{padding:16px;background:var(--surface);border:1px solid var(--line);border-radius:12px;margin-top:18px}.case-task h3{margin-top:0}.case-task summary{cursor:pointer;font-weight:600}.case-task details p{margin-bottom:0}}

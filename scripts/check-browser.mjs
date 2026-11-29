@@ -17,15 +17,17 @@ try {
   await mkdir('build/screenshots',{recursive:true});
   await page.screenshot({path:'build/screenshots/01-home.png'});
   const units=(await Promise.all(['01-07','08-14','15-21'].map(x=>readFile('docs/data/units-'+x+'.json','utf8').then(JSON.parse)))).flat();
+  const guides=JSON.parse(await readFile('docs/data/guides.json','utf8'));
   for(const u of units){
     await page.evaluate(id=>location.hash=id,u.id);
     await page.waitForFunction(t=>document.querySelector('#main h1')?.textContent.trim()===t,u.title.zh,{timeout:10000});
+    assert.equal(await page.locator(guides[u.id]?'[data-guided]':'[data-case]').count(),1,u.id+' teaching block');
   }
   console.log('All '+units.length+' unit routes render');
   await page.evaluate(()=>location.hash='03');await page.locator('[data-quiz]').first().waitFor();assert.equal(await page.locator('[data-quiz] .feedback').first().innerText(),'选择答案后查看解析。');
   await page.evaluate(()=>location.hash='03-offset');
   await page.waitForFunction(()=>location.hash==='#03-offset'&&document.querySelector('[data-wb="dup"]'));
-  await page.locator('[data-step="1"]').click();assert(await page.locator('#guide-body').innerText().then(s=>s.includes('dup')));await page.locator('[data-guide-quiz] input').nth(2).check();assert(await page.locator('[data-guide-quiz] .feedback').innerText().then(s=>s.includes('正确')));await page.screenshot({path:'build/screenshots/02-unit-light.png'});
+  await page.locator('[data-step="1"]').click();assert(await page.locator('#guide-body').innerText().then(s=>s.includes('dup')));await page.locator('[data-guide-quiz] input').nth(2).check();assert(await page.locator('[data-guide-quiz] .feedback').innerText().then(s=>s.includes('正确')));await page.locator('[data-guided]').screenshot({path:'build/screenshots/05-guided.png'});await page.evaluate(()=>window.scrollTo(0,0));await page.screenshot({path:'build/screenshots/02-unit-light.png'});
   await page.locator('[data-wb="dup"]').click();
   await page.locator('[data-wb="read"]').click();
   await page.locator('[data-wb="select"]').click();
@@ -38,7 +40,7 @@ try {
   await page.locator('#complete-unit').waitFor();
   assert(await page.locator('#complete-unit').innerText().then(s=>s.includes('取消')),'completion persists');
   await page.locator('#theme').click();
-  await page.screenshot({path:'build/screenshots/03-unit-dark.png'});
+  await page.evaluate(()=>window.scrollTo(0,0));await page.screenshot({path:'build/screenshots/03-unit-dark.png'});
   await page.locator('textarea').fill('draft persists');
   await page.locator('#language').click();
   await page.waitForFunction(t=>document.querySelector('#main h1')?.textContent.trim()===t,units.find(u=>u.id==='03-offset').title.en);
@@ -58,7 +60,7 @@ try {
     assert(href,'missing path '+k);
     const url=new URL(href.replace(/^docs\//,''),base);
     const response=await native.goto(url.href,{waitUntil:'domcontentloaded'});
-    assert(response.ok(),'native page '+k);
+    assert(response.ok(),'native page '+k);await native.locator('#mechanism-panel').waitFor({state:'visible',timeout:5000});
   }
   await native.close();
   await page.setViewportSize({width:390,height:844});

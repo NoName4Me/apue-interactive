@@ -25,3 +25,9 @@ The coverage matrix maps 216 substantive numbered top-level sections (excluding 
 ## Guided teaching
 
 Every chapter has an original guided deep lesson (82 steps in total), including code excerpts, observations, runnable isolated labs and choice-specific feedback. Selected mechanisms have synchronized deterministic snapshots; native Archify viewers remain available for independent exploration. Other topic units retain the original concise explanation and practice link and are not yet deep-guide equivalents.
+
+### 教学内容分层 / Teaching depth
+
+- 155 个双语主题单元：21 个分步教学（82 步、独立可执行实验与测验），134 个情境案例（机制推导、代码片段、预测验证任务）。
+- 216 个 APUE 第三版实质性一级小节索引；覆盖指主题映射，不代表逐页复刻或穷尽原书细节。
+- 21 guided lessons with executable labs and assessments; 134 worked cases with excerpts and prediction tasks. Excerpts are not all standalone programs.
