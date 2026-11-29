@@ -26,3 +26,12 @@ console.log('PASS guided lesson schemas and all scripted workbench steps');
 const cases=Object.assign({},...await Promise.all(['01-07','08-14','15-21'].map(n=>read('data/cases-'+n+'.json'))));assert.equal(Object.keys(cases).length,134);for(const [id,c] of Object.entries(cases)){assert.ok(ids.has(id)&&!guides[id],id);bi(c.scenario,id);assert.ok(c.reasoning.length>=2);c.reasoning.forEach(bi);assert.ok(c.code.trim(),id);bi(c.task,id);bi(c.expected,id)}for(const u of units)assert.ok(Boolean(cases[u.id])!==Boolean(guides[u.id]),u.id);console.log('PASS all 155 topics have exactly one guided lesson or worked case');
 
 const caseLabs=await read('data/case-labs.json');assert.equal(Object.keys(caseLabs).length,23);for(const [id,l] of Object.entries(caseLabs)){assert.ok(cases[id],id);assert.ok(l.command.trim(),id);bi(l.expected,id);bi(l.variation,id)}console.log('PASS 23 independently runnable case-lab schemas');
+
+const {highlight,detectLanguage}=await import('../docs/syntax.js');
+const decode=s=>s.replace(/<\/?span(?: class="[^"]*")?>/g,'').replace(/&(amp|lt|gt|quot|#39);/g,(_,k)=>({amp:'&',lt:'<',gt:'>',quot:'"', '#39':"'"}[k]));
+for(const [src,hint] of [['int fd = open("x", O_RDONLY); // note','c'],['python3 - <<\'PY\'\nimport os\nprint(os.getpid())\nPY\n','shell'],['cat > lab.c <<\'EOF\'\n#include <stdio.h>\nint main(void){return 0;}\nEOF\ncc lab.c\n','shell'],['cat > data <<EOF\n<test> & \nEOF\n','shell'],['<script>alert(1)</script>','c']]){const out=highlight(src,detectLanguage(src,hint));assert.equal(decode(out),src);assert.ok(!out.includes('<script>'))}
+for(const g of Object.values(guides)){assert.equal(decode(highlight(g.lab,'shell')),g.lab);for(const s of g.steps)assert.equal(decode(highlight(s.code,'c')),s.code)}
+for(const c of Object.values(cases))assert.equal(decode(highlight(c.code,detectLanguage(c.code))),c.code);
+for(const l of Object.values(caseLabs))assert.equal(decode(highlight(l.command,'shell')),l.command);
+assert.ok(highlight('int fd = open("x", O_RDONLY);','c').includes('syn-type'));assert.ok(highlight("python3 - <<'PY'\nimport os\nPY\n",'shell').includes('syn-keyword'));
+console.log('PASS lossless C, Python, shell and mixed heredoc highlighting');

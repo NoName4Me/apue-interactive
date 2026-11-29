@@ -7,7 +7,7 @@ export const guideTraces={
  '11-cond':[['wa','wb'],['wa','wb','put'],['wa','wb','put','a','b'],['wa','wb','close','a','b']],
  '14-poll':[['poll'],['send','poll'],['send','poll','read','poll'],null],
  '15-pipes':[[],['close'],['write','write'],['write','close','close','read','read']],
- '16-transfer':[['recv','parse'],['recv','recv','parse'],['recv','recv','recv','parse','parse'],null],
+ '16-transfer':[null,['recv','recv','parse'],['recv','recv','recv','parse','parse'],null],
  '17-rights':[[],['send'],['readS','send','readR'],['send','closeS','readR']],
  '18-vmin':[null,['time','start','byte'],['start','tick','byte','tick','tick'],null],
  '20-recovery':[[],['append'],['append','sync'],['append','sync','index','append','crash']],

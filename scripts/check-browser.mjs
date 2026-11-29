@@ -30,7 +30,7 @@ try {
   await page.evaluate(()=>location.hash='03');await page.locator('[data-quiz]').first().waitFor();assert.equal(await page.locator('[data-quiz] .feedback').first().innerText(),'选择答案后查看解析。');
   await page.evaluate(()=>location.hash='03-offset');
   await page.waitForFunction(()=>location.hash==='#03-offset'&&document.querySelector('[data-wb="dup"]'));
-  await page.locator('[data-step="1"]').click();assert(await page.locator('#guide-body').innerText().then(s=>s.includes('dup')));await page.locator('[data-guide-quiz] input').nth(2).check();assert(await page.locator('[data-guide-quiz] .feedback').innerText().then(s=>s.includes('正确')));await page.locator('[data-guided]').screenshot({path:'build/screenshots/05-guided.png',style:'.masthead { visibility:hidden }'});await page.evaluate(()=>window.scrollTo(0,0));await page.screenshot({path:'build/screenshots/02-unit-light.png'});
+  await page.locator('[data-step="1"]').click();assert(await page.locator('#guide-body .syn-type').count()>0);assert(await page.locator('#guide-body .syn-function').count()>0);assert.equal(await page.locator('#guide-body code.syntax').textContent(),guides['03-offset'].steps[1].code);await page.locator('#guide-body .code-block').screenshot({path:'build/screenshots/13-syntax.png',style:'.masthead { visibility:hidden }'});assert(await page.locator('#guide-body').innerText().then(s=>s.includes('dup')));await page.locator('[data-guide-quiz] input').nth(2).check();assert(await page.locator('[data-guide-quiz] .feedback').innerText().then(s=>s.includes('正确')));await page.locator('[data-guided]').screenshot({path:'build/screenshots/05-guided.png',style:'.masthead { visibility:hidden }'});await page.evaluate(()=>window.scrollTo(0,0));await page.screenshot({path:'build/screenshots/02-unit-light.png'});
   await page.locator('#mechanism-map').scrollIntoViewIfNeeded();
   await page.locator('[data-map-node="fd4"]').click();
   assert.equal(await page.locator('[data-map-node="fd4"]').getAttribute('aria-pressed'),'true');
@@ -46,7 +46,7 @@ try {
   assert(await page.locator('#workbench-root .wb-visual').innerText().then(s=>s.includes('offset 2')),'dup must share offset');
   await page.locator('[data-reveal]').click();
   await page.locator('[data-rate="understood"]').click();
-  await page.locator('#complete-unit').click();
+  await page.locator('#complete-unit').click();assert.equal(await page.locator('#unit-status').innerText(),'已完成');
   await page.reload();
   await page.locator('#complete-unit').waitFor();
   assert(await page.locator('#complete-unit').innerText().then(s=>s.includes('取消')),'completion persists');

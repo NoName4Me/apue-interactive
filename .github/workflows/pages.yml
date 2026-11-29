@@ -26,6 +26,7 @@ jobs:
       - name: Validate course and run executable labs
         run: |
           node --check docs/app.js
+          node --check docs/syntax.js
           node --check docs/workbench.js
           node --check docs/visuals.js
           node scripts/check-visuals.mjs

@@ -335,11 +335,11 @@
         "en": "For each read n>0, first n bytes are valid. Write loop invariant: pos accepted, remaining=n-pos. Positive result advances pos; EINTR doesn't; EAGAIN waits for readiness."
       },
       {
-        "zh": "read=0 仅在非零请求的常规流表示 EOF，不能当失败。write 返回0没有进展时应避免死循环；错误返回给调用者，并检查可能延迟出现的关闭/同步失败。",
-        "en": "Zero read on nonzero regular stream means EOF, not failure. A zero write gives no progress; avoid infinite loops. Propagate errors and check delayed close/sync failures."
+        "zh": "read=0 仅在非零请求的常规流表示 EOF，不能当失败。write 返回0没有进展时应避免死循环；错误返回给调用者，并检查可能延迟出现的关闭/同步失败。 WANT_WRITE、IO_ERROR、COMPLETE 是示意的应用层状态，并非系统返回值。",
+        "en": "Zero read on nonzero regular stream means EOF, not failure. A zero write gives no progress; avoid infinite loops. Propagate errors and check delayed close/sync failures. WANT_WRITE, IO_ERROR and COMPLETE are illustrative application statuses, not syscall returns."
       }
     ],
-    "code": "while (pos < n) {\n  ssize_t k = write(out, buf + pos, n - pos);\n  if (k > 0) pos += (size_t)k;\n  else if (k < 0 && errno == EINTR) continue;\n  else return -1;\n}",
+    "code": "/* pos is persistent per connection; n is the valid byte count. */\nwhile (pos < n) {\n    ssize_t k = write(out, buf + pos, n - pos);\n    if (k > 0) pos += (size_t)k;\n    else if (k < 0 && errno == EINTR) continue;\n    else if (k < 0 && (errno == EAGAIN || errno == EWOULDBLOCK))\n        return WANT_WRITE; /* retain pos; resume when ready */\n    else return IO_ERROR; /* includes zero progress */\n}\nreturn COMPLETE;",
     "task": {
       "zh": "用交互模型模拟先写4、EINTR、EAGAIN、就绪、写剩余；说明每一步游标。",
       "en": "Simulate write4, EINTR, EAGAIN, ready, remainder; explain cursor at each step."

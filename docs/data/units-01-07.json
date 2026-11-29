@@ -95,8 +95,8 @@
       "en": "Standard streams and process composition"
     },
     "mechanism": {
-      "zh": "shell 通常为程序提供 0、1、2 三个描述符。重定向改变这些整数引用的资源，而不必修改应用代码。管道把上游输出与下游输入连接起来；两进程并行执行，内核缓冲有限，满时可能阻塞。以字节流为契约的小程序可以组合，但须规定编码、消息边界和错误通道。",
-      "en": "A shell normally provides descriptors 0, 1 and 2. Redirection changes the resources those integers reference without changing app code. A pipeline connects producer output to consumer input; both may run concurrently and a bounded kernel buffer can block writers. Small byte-stream tools compose, but encoding, framing and error channels need contracts."
+      "zh": "shell 通常为程序提供 0、1、2 三个描述符。重定向改变这些整数引用的资源，而不必修改应用代码。管道把上游输出与下游输入连接起来；两进程并行执行，内核缓冲有限，满时可能阻塞。以字节流为契约的小程序可以组合，但须规定编码、消息边界和错误通道。 程序是磁盘中的可执行映像，进程是执行实例；shell 通常创建子进程再 exec，内建命令可在 shell 内直接运行，退出状态与标准输出是不同通道。",
+      "en": "A shell normally provides descriptors 0, 1 and 2. Redirection changes the resources those integers reference without changing app code. A pipeline connects producer output to consumer input; both may run concurrently and a bounded kernel buffer can block writers. Small byte-stream tools compose, but encoding, framing and error channels need contracts. A program is an executable image; a process is a running instance. Shells usually create a child then exec; built-ins can execute in the shell itself. Exit status and stdout are distinct channels."
     },
     "boundary": {
       "zh": "stdout 和 stderr 是独立描述符；2>&1 复制执行到该点时的 stdout 引用，重定向顺序有影响。",
@@ -408,14 +408,14 @@
   {
     "id": "03-open",
     "chapter": "03",
-    "sections": "3.2–3.5, 3.16",
+    "sections": "3.2, 3.3, 3.4, 3.5, 3.16",
     "title": {
       "zh": "描述符分配与打开文件",
       "en": "Descriptor allocation and opening files"
     },
     "mechanism": {
-      "zh": "open 返回当前进程中可用的最低非负描述符（典型标准契约），创建一个新的打开文件描述，关联底层对象。O_RDONLY/O_WRONLY/O_RDWR 决定访问模式，O_CREAT 需要 mode，O_TRUNC 会改变文件内容，O_EXCL 与 O_CREAT 组合提供竞争创建保护。openat 以目录 fd 为基准，减少对全局 cwd 的依赖。creat 等价于特定 open 标志组合。",
-      "en": "open returns the lowest available nonnegative descriptor, creates an open file description and associates it with the object. O_RDONLY/O_WRONLY/O_RDWR choose access; O_CREAT needs mode; O_TRUNC changes contents; O_CREAT|O_EXCL protects competing creation. openat uses a directory fd, avoiding reliance on global cwd. creat is a specific open flag combination."
+      "zh": "open 返回当前进程中可用的最低非负描述符（典型标准契约），创建一个新的打开文件描述，关联底层对象。O_RDONLY/O_WRONLY/O_RDWR 决定访问模式，O_CREAT 需要 mode，O_TRUNC 会改变文件内容，O_EXCL 与 O_CREAT 组合提供竞争创建保护。openat 以目录 fd 为基准，减少对全局 cwd 的依赖。creat 等价于特定 open 标志组合。 creat(path,mode) 等价于 open(path,O_WRONLY|O_CREAT|O_TRUNC,mode)。/dev/fd/N 在支持它的系统中提供描述符访问入口，具体打开语义因平台不同，不假定总等价于 dup。close 返回失败需按平台契约处理；Linux 上不要盲目重试 close，因为编号可能已被复用。",
+      "en": "open returns the lowest available nonnegative descriptor, creates an open file description and associates it with the object. O_RDONLY/O_WRONLY/O_RDWR choose access; O_CREAT needs mode; O_TRUNC changes contents; O_CREAT|O_EXCL protects competing creation. openat uses a directory fd, avoiding reliance on global cwd. creat is a specific open flag combination. creat(path,mode) is equivalent to open(path,O_WRONLY|O_CREAT|O_TRUNC,mode). /dev/fd/N provides descriptor access on supporting systems; opening semantics vary and are not universally dup. Handle close failure per OS; on Linux do not blindly retry because the number may already be reused."
     },
     "boundary": {
       "zh": "close 只释放这个 fd 引用，不必销毁对象。Linux /dev/fd 等路径设施不能当作所有 UNIX 的统一机制。O_CLOEXEC 防止无意继承。",
@@ -640,14 +640,14 @@
   {
     "id": "04-permissions",
     "chapter": "04",
-    "sections": "4.4–4.11, 4.25",
+    "sections": "4.4, 4.5, 4.6, 4.7, 4.8, 4.9, 4.10, 4.11, 4.25",
     "title": {
       "zh": "权限判定、身份与创建掩码",
       "en": "Permissions, identities and creation masks"
     },
     "mechanism": {
-      "zh": "普通文件的 r/w/x 分别控制读、写、执行；目录的 r 列名、x 搜索、w 修改目录项。内核结合有效 UID/GID、附加组、权限位、ACL 和其他策略判断。setuid/setgid 可影响执行后身份，目录 setgid 常用于组继承；sticky 目录限制删除其他用户的名字。请求创建 mode 受 umask 屏蔽，默认 ACL 可改变结果。",
-      "en": "Regular-file r/w/x mean read/write/execute; directory r lists names, x searches, w changes entries. Kernel checks effective IDs, supplementary groups, mode bits, ACLs and policy. set-ID bits can affect execution credentials; directory setgid often inherits group; sticky directories restrict removing others' names. Creation mode is masked by umask, possibly affected by default ACLs."
+      "zh": "普通文件的 r/w/x 分别控制读、写、执行；目录的 r 列名、x 搜索、w 修改目录项。内核结合有效 UID/GID、附加组、权限位、ACL 和其他策略判断。setuid/setgid 可影响执行后身份，目录 setgid 常用于组继承；sticky 目录限制删除其他用户的名字。请求创建 mode 受 umask 屏蔽，默认 ACL 可改变结果。 set-user-ID/set-group-ID 执行位可能改变 exec 后有效身份；目录 SGID 常用于组继承。umask 清除新建权限的相应位，但默认 ACL 等会影响最终权限。sticky 目录中删除/重命名条目另受所有者与特权规则约束。",
+      "en": "Regular-file r/w/x mean read/write/execute; directory r lists names, x searches, w changes entries. Kernel checks effective IDs, supplementary groups, mode bits, ACLs and policy. set-ID bits can affect execution credentials; directory setgid often inherits group; sticky directories restrict removing others' names. Creation mode is masked by umask, possibly affected by default ACLs. Set-ID execution bits can change effective credentials at exec; directory SGID often controls group inheritance. umask clears creation-mode bits, subject to default ACLs and other rules. Sticky directories additionally restrict unlink/rename by ownership and privilege."
     },
     "boundary": {
       "zh": "access 使用真实身份等特定语义，不能以先 access 再 open 保证安全。chmod/chown 的权限与 set-ID 位变化需检查；umask 属进程，不是线程局部。",
@@ -669,7 +669,7 @@
   {
     "id": "04-filesystem",
     "chapter": "04",
-    "sections": "4.12–4.14",
+    "sections": "4.12, 4.13, 4.14",
     "title": {
       "zh": "文件系统布局与稀疏文件",
       "en": "Filesystem layout and sparse files"
@@ -698,14 +698,14 @@
   {
     "id": "04-links",
     "chapter": "04",
-    "sections": "4.15–4.18",
+    "sections": "4.15, 4.16, 4.17, 4.18",
     "title": {
       "zh": "名字生命周期与链接",
       "en": "Name lifetime and links"
     },
     "mechanism": {
-      "zh": "link 创建另一个硬链接，inode 的链接数增加；unlink 删除一个目录条目，仍有链接或打开引用时对象继续存活。rename 在同一文件系统中可原子替换名字。symlink 保存目标路径，目标可不存在，且相对链接以链接所在目录解析。readlink 返回长度，不保证 NUL 终止。",
-      "en": "link creates another hard link, increasing the inode's link count. unlink removes a directory entry; the object survives while links or open references remain. rename atomically replaces names within a filesystem. symlink stores a path, can dangle, and relative targets resolve from the link's directory. readlink returns a count without guaranteed NUL termination."
+      "zh": "link 创建另一个硬链接，inode 的链接数增加；unlink 删除一个目录条目，仍有链接或打开引用时对象继续存活。rename 在同一文件系统中可原子替换名字。symlink 保存目标路径，目标可不存在，且相对链接以链接所在目录解析。readlink 返回长度，不保证 NUL 终止。 rename 在同一文件系统内原子发布目标名字，跨文件系统可能返回 EXDEV；它不承诺数据已持久。readlink 返回实际字节数且不自动补 NUL，需按容量处理。",
+      "en": "link creates another hard link, increasing the inode's link count. unlink removes a directory entry; the object survives while links or open references remain. rename atomically replaces names within a filesystem. symlink stores a path, can dangle, and relative targets resolve from the link's directory. readlink returns a count without guaranteed NUL termination. rename atomically publishes a destination name within one filesystem and may fail with EXDEV across filesystems; it is not a durability guarantee. readlink returns byte count without adding NUL; handle capacity explicitly."
     },
     "boundary": {
       "zh": "硬链接通常不能跨文件系统，目录硬链接受限。rename 跨挂载点可能返回 EXDEV；复制再删除不具备同样的原子保证。",
@@ -756,7 +756,7 @@
   {
     "id": "04-directories",
     "chapter": "04",
-    "sections": "4.21–4.23",
+    "sections": "4.21, 4.22, 4.23",
     "title": {
       "zh": "目录遍历、工作目录与相对安全",
       "en": "Directory iteration, cwd and relative safety"
@@ -1017,7 +1017,7 @@
   {
     "id": "05-temp",
     "chapter": "05",
-    "sections": "5.13–5.15",
+    "sections": "5.13, 5.14, 5.15",
     "title": {
       "zh": "临时文件、内存流与替代 I/O",
       "en": "Temporary files, memory streams and alternatives"
@@ -1452,7 +1452,7 @@
   {
     "id": "07-maps",
     "chapter": "07",
-    "sections": "7.6–7.8",
+    "sections": "7.6, 7.7, 7.8",
     "title": {
       "zh": "虚拟地址空间与可观测性",
       "en": "Virtual address space and observability"

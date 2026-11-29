@@ -66,10 +66,10 @@
     }
   },
   "05-position": {
-    "command": "cat > lab.c <<'EOF'\n#include <assert.h>\n#include <stdio.h>\n#include <unistd.h>\nint main(void){\n    FILE *fp=tmpfile();assert(fp);\n    assert(fputs(\"A\\nB\\n\",fp)>=0);assert(fflush(fp)==0);rewind(fp);\n    char buf[16];assert(fgets(buf,sizeof buf,fp));\n    long logical=ftell(fp);off_t underlying=lseek(fileno(fp),0,SEEK_CUR);\n    assert(logical==2 && underlying>=logical);\n    printf(\"logical=%ld underlying=%lld\\n\",logical,(long long)underlying);\n    assert(fclose(fp)==0);return 0;\n}\nEOF\ncc -std=c11 -D_POSIX_C_SOURCE=200809L -Wall -Wextra -Werror  lab.c -o lab\n./lab",
+    "command": "cat > lab.c <<'EOF'\n#include <assert.h>\n#include <stdio.h>\n#include <unistd.h>\nint main(void){\n    FILE *fp=tmpfile();assert(fp);\n    assert(fputs(\"A\\nB\\n\",fp)>=0);assert(fflush(fp)==0);rewind(fp);\n    char buf[16];assert(fgets(buf,sizeof buf,fp));\n    long logical=ftell(fp);assert(logical==2);\n    char path[64];snprintf(path,sizeof path,\"/proc/self/fdinfo/%d\",fileno(fp));\n    FILE *info=fopen(path,\"r\");assert(info);\n    long long raw=-1;assert(fscanf(info,\"pos: %lld\",&raw)==1);\n    assert(raw>=logical);printf(\"logical=%ld underlying=%lld\\n\",logical,raw);\n    assert(fclose(info)==0);assert(fclose(fp)==0);return 0;\n}\nEOF\ncc -std=c11 -D_POSIX_C_SOURCE=200809L -Wall -Wextra -Werror lab.c -o lab\n./lab",
     "expected": {
-      "zh": "ftell 反映流的逻辑位置；底层 fd 可能已预读更多字节。此处只观察，不混用 read。",
-      "en": "ftell gives logical stream position; underlying fd may read ahead. Observe only, do not mix read."
+      "zh": "Linux 专用观测：通过 /proc/self/fdinfo 读取底层位置，不在活动流上调用 lseek。预读可能使底层位置大于逻辑位置2。",
+      "en": "Linux-only observation via /proc/self/fdinfo, avoiding lseek on an active stream. Read-ahead may put the underlying position beyond logical position 2."
     },
     "variation": {
       "zh": "在第一次 I/O 前用 setvbuf 设为无缓冲；比较两位置，不把实现差异当成标准保证。",

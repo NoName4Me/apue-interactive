@@ -75,15 +75,15 @@
         },
         "options": [
           {
-            "zh": "CLOCK_REALTIME",
-            "en": "CLOCK_REALTIME"
-          },
-          {
             "zh": "CLOCK_MONOTONIC",
             "en": "CLOCK_MONOTONIC"
+          },
+          {
+            "zh": "CLOCK_REALTIME",
+            "en": "CLOCK_REALTIME"
           }
         ],
-        "answer": 1,
+        "answer": 0,
         "reason": {
           "zh": "单调钟不因墙钟校准而倒退。",
           "en": "The monotonic clock does not jump backward with wall-clock corrections."
@@ -155,15 +155,15 @@
         },
         "options": [
           {
-            "zh": "不一定",
-            "en": "Not necessarily"
-          },
-          {
             "zh": "一定",
             "en": "Always"
+          },
+          {
+            "zh": "不一定",
+            "en": "Not necessarily"
           }
         ],
-        "answer": 0,
+        "answer": 1,
         "reason": {
           "zh": "某些限制不确定；调用前清零 errno 再判断。",
           "en": "Some limits are indeterminate; clear errno before the call."
@@ -287,15 +287,15 @@
         },
         "options": [
           {
-            "zh": "是",
-            "en": "Yes"
-          },
-          {
             "zh": "否",
             "en": "No"
+          },
+          {
+            "zh": "是",
+            "en": "Yes"
           }
         ],
-        "answer": 1,
+        "answer": 0,
         "reason": {
           "zh": "数据可能仍在页缓存或设备缓存。",
           "en": "Data can remain in page or device caches."
@@ -378,15 +378,15 @@
         },
         "options": [
           {
-            "zh": "会",
-            "en": "Yes"
-          },
-          {
             "zh": "不会",
             "en": "No"
+          },
+          {
+            "zh": "会",
+            "en": "Yes"
           }
         ],
-        "answer": 1,
+        "answer": 0,
         "reason": {
           "zh": "打开引用仍保持对象存活。",
           "en": "The open reference keeps the object alive."
@@ -500,15 +500,15 @@
         },
         "options": [
           {
-            "zh": "是",
-            "en": "Yes"
-          },
-          {
             "zh": "否，先存 int",
             "en": "No, use int first"
+          },
+          {
+            "zh": "是",
+            "en": "Yes"
           }
         ],
-        "answer": 1,
+        "answer": 0,
         "reason": {
           "zh": "char 无法可靠区分所有字节和 EOF。",
           "en": "char cannot reliably distinguish every byte from EOF."
@@ -580,15 +580,15 @@
         },
         "options": [
           {
-            "zh": "是",
-            "en": "Yes"
-          },
-          {
             "zh": "否",
             "en": "No"
+          },
+          {
+            "zh": "是",
+            "en": "Yes"
           }
         ],
-        "answer": 1,
+        "answer": 0,
         "reason": {
           "zh": "系统可使用网络目录等解析后端。",
           "en": "Systems may use directory-service lookup backends."
@@ -702,15 +702,15 @@
         },
         "options": [
           {
-            "zh": "会",
-            "en": "Yes"
-          },
-          {
             "zh": "不会",
             "en": "No"
+          },
+          {
+            "zh": "会",
+            "en": "Yes"
           }
         ],
-        "answer": 1,
+        "answer": 0,
         "reason": {
           "zh": "它跳过 libc 的正常终止清理。",
           "en": "It skips normal libc termination cleanup."
@@ -783,15 +783,15 @@
         },
         "options": [
           {
-            "zh": "是",
-            "en": "Yes"
-          },
-          {
             "zh": "否",
             "en": "No"
+          },
+          {
+            "zh": "是",
+            "en": "Yes"
           }
         ],
-        "answer": 1,
+        "answer": 0,
         "reason": {
           "zh": "它替换当前进程映像。",
           "en": "It replaces the current process image."
@@ -906,15 +906,15 @@
         },
         "options": [
           {
-            "zh": "可以",
-            "en": "Yes"
-          },
-          {
             "zh": "不可以",
             "en": "No"
+          },
+          {
+            "zh": "可以",
+            "en": "Yes"
           }
         ],
-        "answer": 1,
+        "answer": 0,
         "reason": {
           "zh": "进程组长调用会失败，通常先 fork。",
           "en": "A group leader fails; fork first when needed."
@@ -986,15 +986,15 @@
         },
         "options": [
           {
-            "zh": "否",
-            "en": "No"
-          },
-          {
             "zh": "是",
             "en": "Yes"
+          },
+          {
+            "zh": "否",
+            "en": "No"
           }
         ],
-        "answer": 0,
+        "answer": 1,
         "reason": {
           "zh": "可能重入内部持锁状态。",
           "en": "It may reenter locked internal state."
@@ -1109,15 +1109,15 @@
         },
         "options": [
           {
-            "zh": "能",
-            "en": "Yes"
-          },
-          {
             "zh": "不能",
             "en": "No"
+          },
+          {
+            "zh": "能",
+            "en": "Yes"
           }
         ],
-        "answer": 1,
+        "answer": 0,
         "reason": {
           "zh": "volatile 不提供所需原子性或同步。",
           "en": "volatile does not provide the required atomicity or synchronization."
@@ -1190,15 +1190,15 @@
         },
         "options": [
           {
-            "zh": "是",
-            "en": "Yes"
-          },
-          {
             "zh": "否，仅调用线程",
             "en": "No, only the caller"
+          },
+          {
+            "zh": "是",
+            "en": "Yes"
           }
         ],
-        "answer": 1,
+        "answer": 0,
         "reason": {
           "zh": "其他线程不会复制，锁状态却可能保留。",
           "en": "Other threads disappear while lock state can remain."
@@ -1313,15 +1313,15 @@
         },
         "options": [
           {
-            "zh": "是",
-            "en": "Yes"
-          },
-          {
             "zh": "否",
             "en": "No"
+          },
+          {
+            "zh": "是",
+            "en": "Yes"
           }
         ],
-        "answer": 1,
+        "answer": 0,
         "reason": {
           "zh": "文件可能过期，进程也可能尚未就绪。",
           "en": "The file may be stale and the process may not be ready."
@@ -1394,15 +1394,15 @@
         },
         "options": [
           {
-            "zh": "是",
-            "en": "Yes"
-          },
-          {
             "zh": "否",
             "en": "No"
+          },
+          {
+            "zh": "是",
+            "en": "Yes"
           }
         ],
-        "answer": 1,
+        "answer": 0,
         "reason": {
           "zh": "它表示读方向可能就绪；仍需 read。",
           "en": "It indicates potential read readiness; read is still necessary."
@@ -1518,15 +1518,15 @@
         },
         "options": [
           {
-            "zh": "是",
-            "en": "Yes"
-          },
-          {
             "zh": "否",
             "en": "No"
+          },
+          {
+            "zh": "是",
+            "en": "Yes"
           }
         ],
-        "answer": 1,
+        "answer": 0,
         "reason": {
           "zh": "还需同步协议。",
           "en": "A synchronization protocol is still needed."
@@ -1600,15 +1600,15 @@
         },
         "options": [
           {
-            "zh": "是",
-            "en": "Yes"
-          },
-          {
             "zh": "否",
             "en": "No"
+          },
+          {
+            "zh": "是",
+            "en": "Yes"
           }
         ],
-        "answer": 1,
+        "answer": 0,
         "reason": {
           "zh": "TCP 是字节流。",
           "en": "TCP is a byte stream."
@@ -1724,15 +1724,15 @@
         },
         "options": [
           {
-            "zh": "能",
-            "en": "Yes"
-          },
-          {
             "zh": "不能",
             "en": "No"
+          },
+          {
+            "zh": "能",
+            "en": "Yes"
           }
         ],
-        "answer": 1,
+        "answer": 0,
         "reason": {
           "zh": "需依赖可信对端凭据和授权策略。",
           "en": "Use trusted peer credentials and authorization."
@@ -1805,15 +1805,15 @@
         },
         "options": [
           {
-            "zh": "是",
-            "en": "Yes"
-          },
-          {
             "zh": "否",
             "en": "No"
+          },
+          {
+            "zh": "是",
+            "en": "Yes"
           }
         ],
-        "answer": 1,
+        "answer": 0,
         "reason": {
           "zh": "两者是独立标志。",
           "en": "They are separate flags."
@@ -1927,15 +1927,15 @@
         },
         "options": [
           {
-            "zh": "终端模拟器或代理",
-            "en": "Terminal emulator or proxy"
-          },
-          {
             "zh": "被执行应用的 stdin",
             "en": "Executed application's stdin"
+          },
+          {
+            "zh": "终端模拟器或代理",
+            "en": "Terminal emulator or proxy"
           }
         ],
-        "answer": 0,
+        "answer": 1,
         "reason": {
           "zh": "应用通常连接 slave。",
           "en": "The application normally connects to the slave."
@@ -2008,15 +2008,15 @@
         },
         "options": [
           {
-            "zh": "是",
-            "en": "Yes"
-          },
-          {
             "zh": "否",
             "en": "No"
+          },
+          {
+            "zh": "是",
+            "en": "Yes"
           }
         ],
-        "answer": 1,
+        "answer": 0,
         "reason": {
           "zh": "互斥和崩溃恢复是两类问题。",
           "en": "Mutual exclusion and crash recovery are distinct."
@@ -2131,15 +2131,15 @@
         },
         "options": [
           {
-            "zh": "可以",
-            "en": "Yes"
-          },
-          {
             "zh": "不可以",
             "en": "No"
+          },
+          {
+            "zh": "可以",
+            "en": "Yes"
           }
         ],
-        "answer": 1,
+        "answer": 0,
         "reason": {
           "zh": "外部副作用可能已经发生，需要查询或幂等机制。",
           "en": "The external side effect may have occurred; query or use idempotency."

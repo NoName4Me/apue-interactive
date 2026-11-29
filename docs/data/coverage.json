@@ -1250,7 +1250,7 @@
       "section": "15.10",
       "chapter": "15",
       "units": [
-        "15-selection"
+        "15-semaphores"
       ]
     },
     {
@@ -1312,6 +1312,7 @@
       "section": "16.8",
       "chapter": "16",
       "units": [
+        "16-transfer",
         "16-shutdown",
         "16-diagnosis"
       ]
@@ -1423,8 +1424,8 @@
       "section": "18.10",
       "chapter": "18",
       "units": [
-        "18-characters",
-        "18-vmin"
+        "18-line",
+        "18-characters"
       ]
     },
     {

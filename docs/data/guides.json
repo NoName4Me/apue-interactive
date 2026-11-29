@@ -225,10 +225,10 @@
           "zh": "先把文件名、文件对象和打开状态分开。open 查找名字并建立新 OFD，返回当前进程表中的一个整数。第二次 open 同一个名字，通常得到另一个 OFD。两个 OFD 可以引用同一个 inode，而 offset 各自从 0 开始。",
           "en": "Separate name, file object and open state. open resolves a name, creates an OFD and returns an integer in the process table. A second independent open usually creates another OFD. Both can reference one inode but their offsets start independently."
         },
-        "code": "int a = open(\"demo\", O_RDONLY);\nint b = open(\"demo\", O_RDONLY);",
+        "code": "int a = open(\"demo\", O_RDONLY);\nint b = open(\"demo\", O_RDONLY);\n/* Assume both succeeded. */\nread(a, &x, 1);\nread(b, &y, 1);\nclose(a); close(b);",
         "observation": {
-          "zh": "read(a,1) 与 read(b,1) 都读取 A。",
-          "en": "read(a,1) and read(b,1) both read A."
+          "zh": "两个独立 open 都从 A 开始；此步骤结束后关闭两者，下一步重新建立实验。",
+          "en": "Both independent opens start at A; close both at the end, then start a fresh experiment."
         }
       },
       {
@@ -240,7 +240,7 @@
           "zh": "dup(a) 分配新 fd 表槽，仍引用 a 的 OFD。读取的字节数推进共享 offset；因此第二次 read 不是从头开始。这是文件共享模型，而不是描述符编号的偶然现象。",
           "en": "dup(a) allocates a new descriptor slot referencing a's OFD. A successful read advances its shared offset, so the second read is not from the beginning. This follows the resource model, not incidental descriptor numbers."
         },
-        "code": "int b = dup(a);\nread(a, &x, 1);\nread(b, &y, 1);",
+        "code": "int a = open(\"demo\", O_RDONLY);\nint b = dup(a);\nread(a, &x, 1);\nread(b, &y, 1);",
         "observation": {
           "zh": "x=A，y=B，共享 offset=2。",
           "en": "x=A, y=B, shared offset=2."
@@ -267,8 +267,8 @@
           "en": "Close references and remove names"
         },
         "text": {
-          "zh": "close(a) 释放 fd a；b 仍可用。unlink 移除名字而非强制关闭所有打开引用。只有底层对象没有剩余链接和必要引用时才可回收。这个机制解释了日志文件被删除后磁盘空间仍占用。",
-          "en": "close(a) releases descriptor a; b still works. unlink removes the name, not all open references. Reclaim the object only once links and relevant references disappear. This explains disk usage from deleted open log files."
+          "zh": "close(a) 释放 fd a；b 仍可用。unlink 移除名字而非强制关闭所有打开引用。只有底层对象没有剩余链接和必要引用时才可回收。这个机制解释了日志文件被删除后磁盘空间仍占用。 此处延续上一步的共享偏移 5。",
+          "en": "close(a) releases descriptor a; b still works. unlink removes the name, not all open references. Reclaim the object only once links and relevant references disappear. This explains disk usage from deleted open log files. Continue from shared offset 5 in the preceding step."
         },
         "code": "close(a);\nunlink(\"demo\");\nread(b, &x, 1);",
         "observation": {
@@ -702,7 +702,7 @@
           "zh": "realloc 非零大小成功可原地扩展或移动，旧指针不再有效；失败保留原块。如果直接覆盖唯一指针，失败会导致无法 free。容量乘法也要先检查溢出。",
           "en": "Nonzero realloc may resize in place or move the allocation; the old pointer becomes invalid on success. Failure retains it. Overwriting the only pointer leaks on failure. Check size multiplication first."
         },
-        "code": "if (n > SIZE_MAX / sizeof *a) { /* reject */ }\nint *tmp = realloc(a, n * sizeof *a);\nif (tmp) a = tmp;",
+        "code": "/* Reject zero and multiplication overflow before realloc. */\nif (n == 0 || n > SIZE_MAX / sizeof *a)\n    return -1;\nint *tmp = realloc(a, n * sizeof *a);\nif (!tmp) return -1; /* a remains valid */\na = tmp;",
         "observation": {
           "zh": "失败时 a 仍指向原块。",
           "en": "On failure a still references the original block."
@@ -1073,8 +1073,8 @@
         },
         "code": "sigprocmask(SIG_SETMASK, &old, NULL);",
         "observation": {
-          "zh": "恢复调用前配置。",
-          "en": "Restore caller configuration."
+          "zh": "sigsuspend 恢复的是屏蔽后的掩码；最后显式恢复进入协议前保存的 old。",
+          "en": "sigsuspend restores the blocked mask; explicitly restore the original saved old mask at protocol exit."
         }
       }
     ],
@@ -1545,7 +1545,7 @@
           "zh": "只有存在待写数据时才关注 POLLOUT，否则经常空唤醒。写入正返回推进游标，EAGAIN 保留剩余缓冲。达到高水位暂停读取或拒绝请求，不能无限积压。",
           "en": "Subscribe to POLLOUT only while bytes are pending; otherwise repeated wakeups waste CPU. Advance on positive writes, retain remainder on EAGAIN. At high watermarks pause reads or reject rather than queue without bound."
         },
-        "code": "events = out_pending ? POLLOUT : POLLIN;",
+        "code": "/* Independent read and write interests. */\nevents = can_accept_input ? POLLIN : 0;\nif (out_pending) events |= POLLOUT;",
         "observation": {
           "zh": "一条连接的慢消费者不应耗尽整个服务内存。",
           "en": "A slow peer must not exhaust service memory."
@@ -1736,7 +1736,7 @@
           "zh": "send 的调用边界不属于 TCP 交付语义。网络分段、缓冲和调度可能使 recv 得到部分消息或多个消息。成功 send 只表示本地接受字节，不是远端业务成功。",
           "en": "send boundaries are not TCP delivery semantics. Segmentation, buffering and scheduling can make recv return partial or multiple messages. Successful send means local acceptance, not remote execution."
         },
-        "code": "send(fd, \"ab\", 2, 0);\nsend(fd, \"cd\", 2, 0);",
+        "code": "/* Assume both writes complete, for this example. */\nsend(fd, \"ab\", 2, 0);\nsend(fd, \"cd\", 2, 0);",
         "observation": {
           "zh": "对端可能一次收到 abcd，也可能分开。",
           "en": "Peer may receive abcd together or in parts."

@@ -37,8 +37,8 @@
       "en": "fork, copy-on-write and inheritance"
     },
     "mechanism": {
-      "zh": "fork 返回两个执行流：父得到子 PID，子得到 0。内存逻辑独立，现代系统常共享只读物理页直到写入。子继承描述符引用、cwd、环境、资源限制、部分信号配置；父子共享原有 OFD，但描述符表本身各自独立。父子执行顺序不确定。vfork 在 exec/_exit 之前对共享状态操作有严格限制。",
-      "en": "fork returns in two execution streams: child PID in parent, zero in child. Memory is logically separate, often sharing read-only pages until writes. The child inherits fd references, cwd, environment, limits and some signal state. Existing OFDs are shared, but descriptor tables are separate. Scheduling order is unspecified. vfork imposes strict shared-state restrictions before exec/_exit."
+      "zh": "fork 返回两个执行流：父得到子 PID，子得到 0。内存逻辑独立，现代系统常共享只读物理页直到写入。子继承描述符引用、cwd、环境、资源限制、部分信号配置；父子共享原有 OFD，但描述符表本身各自独立。父子执行顺序不确定。vfork 在 exec/_exit 之前对共享状态操作有严格限制。 vfork 不应作为普通 fork 的可替换优化：在目标平台规定的共享地址空间期间，子进程不得任意修改内存、返回调用函数或调用 exit；使用 exec 或 _exit，现代启动逻辑优先考虑 posix_spawn。",
+      "en": "fork returns in two execution streams: child PID in parent, zero in child. Memory is logically separate, often sharing read-only pages until writes. The child inherits fd references, cwd, environment, limits and some signal state. Existing OFDs are shared, but descriptor tables are separate. Scheduling order is unspecified. vfork imposes strict shared-state restrictions before exec/_exit. vfork is not a drop-in optimization: during the platform's shared-address-space interval, the child must not arbitrarily modify memory, return from the calling function or call exit; use exec or _exit, and prefer posix_spawn for suitable modern launches."
     },
     "boundary": {
       "zh": "fork 不复制所有线程到子进程；在多线程中子进程 exec 前的操作必须受 async-signal-safe 契约约束。",
@@ -89,14 +89,14 @@
   {
     "id": "08-wait",
     "chapter": "08",
-    "sections": "8.5–8.8",
+    "sections": "8.5, 8.6, 8.7, 8.8",
     "title": {
       "zh": "退出、僵尸、孤儿与等待接口",
       "en": "Exit, zombies, orphans and wait interfaces"
     },
     "mechanism": {
-      "zh": "子退出后内核保留状态直到父 wait；僵尸通常不再执行但占用进程记录。waitpid 选择特定 PID/组并返回状态，WNOHANG 无事件返回0，WIFEXITED/WEXITSTATUS、WIFSIGNALED/WTERMSIG 解析状态。waitid 提供 siginfo_t；wait3/wait4 在部分系统附带资源统计。父退出后子由系统接管，Linux 可有 subreaper。",
-      "en": "After child exit the kernel retains status until reaped; a zombie no longer executes but occupies a process record. waitpid selects a PID/group and returns status; WNOHANG returns zero without an event. Status macros distinguish exit and signal. waitid exposes siginfo_t; wait3/wait4 may include resource usage. Orphans are adopted, possibly by a Linux subreaper."
+      "zh": "子退出后内核保留状态直到父 wait；僵尸通常不再执行但占用进程记录。waitpid 选择特定 PID/组并返回状态，WNOHANG 无事件返回0，WIFEXITED/WEXITSTATUS、WIFSIGNALED/WTERMSIG 解析状态。waitid 提供 siginfo_t；wait3/wait4 在部分系统附带资源统计。父退出后子由系统接管，Linux 可有 subreaper。 waitid 以 siginfo_t 提供子状态，可用 WNOWAIT 暂不回收；wait3/wait4 是历史 BSD 接口，可同时取得资源统计，移植时使用相应平台支持的替代。",
+      "en": "After child exit the kernel retains status until reaped; a zombie no longer executes but occupies a process record. waitpid selects a PID/group and returns status; WNOHANG returns zero without an event. Status macros distinguish exit and signal. waitid exposes siginfo_t; wait3/wait4 may include resource usage. Orphans are adopted, possibly by a Linux subreaper. waitid reports child status in siginfo_t and WNOWAIT can leave status waitable; historical BSD wait3/wait4 also return resource usage. Check available portable alternatives."
     },
     "boundary": {
       "zh": "不能把 waitpid 返回的 PID 或原始 status 当作退出码。SIGCHLD 可能合并，应循环 waitpid(-1,...,WNOHANG) 回收所有可用状态。",
@@ -408,7 +408,7 @@
   {
     "id": "09-inspection",
     "chapter": "09",
-    "sections": "9.4–9.7",
+    "sections": "9.4, 9.5, 9.6, 9.7",
     "title": {
       "zh": "从 ps 还原作业关系",
       "en": "Reconstruct job relationships from ps"
@@ -524,7 +524,7 @@
   {
     "id": "10-masks",
     "chapter": "10",
-    "sections": "10.11–10.13, 10.16",
+    "sections": "10.11, 10.12, 10.13, 10.16",
     "title": {
       "zh": "信号集合与无丢失等待",
       "en": "Signal sets and lost-wakeup-free waiting"
@@ -559,8 +559,8 @@
       "en": "Sending signals, child events and job control"
     },
     "mechanism": {
-      "zh": "kill 根据 pid 参数选择进程或组，raise 向调用者发信号；sigqueue 在支持的实时信号协议下携带值。SIGCHLD 通知子状态变化，处置与 SA_NOCLDWAIT/SA_NOCLDSTOP 等影响回收语义。历史 SIGCLD 行为有差异；作业控制使用 SIGTSTP、SIGCONT、SIGTTIN/TTOU 等。",
-      "en": "kill chooses process/group according to pid argument; raise signals the caller. sigqueue can carry a value under realtime signal rules. SIGCHLD announces child state changes; disposition and SA_NOCLDWAIT/SA_NOCLDSTOP affect reaping. Historical SIGCLD semantics differ. Job control uses SIGTSTP, SIGCONT, SIGTTIN/TTOU and others."
+      "zh": "kill 根据 pid 参数选择进程或组，raise 向调用者发信号；sigqueue 在支持的实时信号协议下携带值。SIGCHLD 通知子状态变化，处置与 SA_NOCLDWAIT/SA_NOCLDSTOP 等影响回收语义。历史 SIGCLD 行为有差异；作业控制使用 SIGTSTP、SIGCONT、SIGTTIN/TTOU 等。 sigqueue 可携带 union sigval，并通过 SA_SIGINFO 读取；实时信号排队有容量限制，EAGAIN 表示无法继续排队。普通信号不能作为可靠计数。",
+      "en": "kill chooses process/group according to pid argument; raise signals the caller. sigqueue can carry a value under realtime signal rules. SIGCHLD announces child state changes; disposition and SA_NOCLDWAIT/SA_NOCLDSTOP affect reaping. Historical SIGCLD semantics differ. Job control uses SIGTSTP, SIGCONT, SIGTTIN/TTOU and others. sigqueue carries union sigval, available through SA_SIGINFO; realtime signal queues are bounded, with EAGAIN when full. Standard signals cannot reliably count events."
     },
     "boundary": {
       "zh": "不要把 kill(0,...) 当单进程发送；它针对调用者组。实验只针对自己创建的 PID。实时信号队列满会失败。",
@@ -669,7 +669,7 @@
   {
     "id": "11-threads",
     "chapter": "11",
-    "sections": "11.2–11.4",
+    "sections": "11.2, 11.3, 11.4",
     "title": {
       "zh": "线程资源、身份与创建",
       "en": "Thread resources, identity and creation"
@@ -1220,7 +1220,7 @@
   {
     "id": "13-supervision",
     "chapter": "13",
-    "sections": "13.2–13.7",
+    "sections": "13.2, 13.3, 13.4, 13.5, 13.6, 13.7",
     "title": {
       "zh": "现代监督器与就绪检查",
       "en": "Modern supervision and readiness"

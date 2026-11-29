@@ -118,14 +118,14 @@
   {
     "id": "15-semaphores",
     "chapter": "15",
-    "sections": "15.8",
+    "sections": "15.8, 15.10",
     "title": {
       "zh": "信号量集合、计数许可与初始化",
       "en": "Semaphore sets, permits and initialization"
     },
     "mechanism": {
-      "zh": "System V semget 创建信号量集合，semop 可原子执行一组操作，负值申请许可、正值归还、零值等待变零；semctl 初始化和管理。SEM_UNDO 可补偿部分进程退出操作，但不是业务事务回滚。POSIX sem_init/sem_open 与 sem_wait/post 提供计数许可，需明确初始值和对象生命周期。",
-      "en": "System V semget creates semaphore sets, semop atomically applies groups of operations (negative acquire, positive release, zero wait-for-zero); semctl initializes/manages. SEM_UNDO can compensate some process-exit changes, not roll back business data. POSIX sem_init/sem_open and sem_wait/post provide counting permits with defined initial value/lifetime."
+      "zh": "System V semget 创建信号量集合，semop 可原子执行一组操作，负值申请许可、正值归还、零值等待变零；semctl 初始化和管理。SEM_UNDO 可补偿部分进程退出操作，但不是业务事务回滚。POSIX sem_init/sem_open 与 sem_wait/post 提供计数许可，需明确初始值和对象生命周期。 POSIX 命名信号量 sem_open/sem_close/sem_unlink 的名字寿命与打开引用分开，未命名 sem_init 需明确 pshared 与对象存放位置；平台可能不支持某种形式。",
+      "en": "System V semget creates semaphore sets, semop atomically applies groups of operations (negative acquire, positive release, zero wait-for-zero); semctl initializes/manages. SEM_UNDO can compensate some process-exit changes, not roll back business data. POSIX sem_init/sem_open and sem_wait/post provide counting permits with defined initial value/lifetime. Named POSIX semaphores separate name lifetime (sem_unlink) from open references (sem_close); unnamed sem_init requires explicit pshared and suitable storage. Some forms may be unsupported on a target."
     },
     "boundary": {
       "zh": "信号量许可数不证明数据结构一致。初始化要唯一，等待可 EINTR，异常退出要有清理/恢复协议。",
@@ -176,7 +176,7 @@
   {
     "id": "15-selection",
     "chapter": "15",
-    "sections": "15.10, 15.11",
+    "sections": "15.11",
     "title": {
       "zh": "IPC 选择、POSIX 消息队列与故障清理",
       "en": "IPC selection, POSIX queues and failure cleanup"
@@ -292,7 +292,7 @@
   {
     "id": "16-transfer",
     "chapter": "16",
-    "sections": "16.5",
+    "sections": "16.5, 16.8",
     "title": {
       "zh": "TCP 分帧、UDP 数据报与短传输",
       "en": "TCP framing, UDP datagrams and partial transfers"
@@ -327,8 +327,8 @@
       "en": "Socket options, out-of-band data and errors"
     },
     "mechanism": {
-      "zh": "setsockopt/getsockopt 按层级配置缓冲、地址复用、keepalive、错误状态等。SO_REUSEADDR 的绑定语义依平台与地址情况，不能保证任意端口共享；TCP_NODELAY 改变 Nagle 相关行为。OOB 在 TCP 中具有紧急数据语义及历史差异，不能作为普遍的消息分帧。",
-      "en": "setsockopt/getsockopt configure buffers, reuse, keepalive and error state at levels. SO_REUSEADDR binding behavior varies by platform/address; it does not guarantee arbitrary sharing. TCP_NODELAY affects Nagle-related behavior. TCP OOB has urgent-data semantics and historical differences, not general message framing."
+      "zh": "setsockopt/getsockopt 按层级配置缓冲、地址复用、keepalive、错误状态等。SO_REUSEADDR 的绑定语义依平台与地址情况，不能保证任意端口共享；TCP_NODELAY 改变 Nagle 相关行为。OOB 在 TCP 中具有紧急数据语义及历史差异，不能作为普遍的消息分帧。 TCP 紧急数据的 MSG_OOB/SO_OOBINLINE 与普通消息分帧不同，语义受协议及平台影响；不用于可靠带外业务通道。",
+      "en": "setsockopt/getsockopt configure buffers, reuse, keepalive and error state at levels. SO_REUSEADDR binding behavior varies by platform/address; it does not guarantee arbitrary sharing. TCP_NODELAY affects Nagle-related behavior. TCP OOB has urgent-data semantics and historical differences, not general message framing. TCP urgent data using MSG_OOB/SO_OOBINLINE differs from ordinary framing and has protocol/platform-dependent semantics; do not use it as a reliable out-of-band business channel."
     },
     "boundary": {
       "zh": "keepalive 不代替应用级期限或健康检测；默认参数可能很长。SIGPIPE/EPIPE 要有明确策略，MSG_NOSIGNAL 或平台选项不同。",
@@ -350,7 +350,7 @@
   {
     "id": "16-shutdown",
     "chapter": "16",
-    "sections": "16.4–16.8",
+    "sections": "16.4, 16.5, 16.6, 16.7, 16.8",
     "title": {
       "zh": "半关闭、背压与并发服务",
       "en": "Half-close, backpressure and concurrent service"
@@ -640,7 +640,7 @@
   {
     "id": "18-line",
     "chapter": "18",
-    "sections": "18.2, 18.5",
+    "sections": "18.2, 18.5, 18.10",
     "title": {
       "zh": "终端设备与行规程",
       "en": "Terminal devices and line discipline"
@@ -727,7 +727,7 @@
   {
     "id": "18-vmin",
     "chapter": "18",
-    "sections": "18.10, 18.11",
+    "sections": "18.11",
     "title": {
       "zh": "规范模式、非规范模式与 VMIN/VTIME",
       "en": "Canonical/noncanonical reads and VMIN/VTIME"
@@ -1046,7 +1046,7 @@
   {
     "id": "19-test",
     "chapter": "19",
-    "sections": "19.4–19.7",
+    "sections": "19.4, 19.5, 19.6, 19.7",
     "title": {
       "zh": "PTY 代理的验收与边缘条件",
       "en": "PTY relay acceptance and edge cases"
