@@ -292,7 +292,7 @@
   {
     "id": "02-indeterminate",
     "chapter": "02",
-    "sections": "2.5.4, 2.5.5",
+    "sections": "2.5",
     "title": {
       "zh": "不确定的限制值",
       "en": "Indeterminate limit values"
@@ -379,7 +379,7 @@
   {
     "id": "02-portable",
     "chapter": "02",
-    "sections": "2.3–2.9",
+    "sections": "2.4, 2.9",
     "title": {
       "zh": "可移植后端与兼容性测试",
       "en": "Portable backends and compatibility testing"
@@ -640,7 +640,7 @@
   {
     "id": "04-permissions",
     "chapter": "04",
-    "sections": "4.4–4.10",
+    "sections": "4.4–4.11, 4.25",
     "title": {
       "zh": "权限判定、身份与创建掩码",
       "en": "Permissions, identities and creation masks"
@@ -669,7 +669,7 @@
   {
     "id": "04-filesystem",
     "chapter": "04",
-    "sections": "4.11, 4.13",
+    "sections": "4.12–4.14",
     "title": {
       "zh": "文件系统布局与稀疏文件",
       "en": "Filesystem layout and sparse files"
@@ -698,7 +698,7 @@
   {
     "id": "04-links",
     "chapter": "04",
-    "sections": "4.12, 4.14, 4.16, 4.17",
+    "sections": "4.15–4.18",
     "title": {
       "zh": "名字生命周期与链接",
       "en": "Name lifetime and links"
@@ -727,7 +727,7 @@
   {
     "id": "04-times",
     "chapter": "04",
-    "sections": "4.15, 4.19",
+    "sections": "4.19, 4.20",
     "title": {
       "zh": "时间戳和修改语义",
       "en": "Timestamps and mutation semantics"
@@ -756,7 +756,7 @@
   {
     "id": "04-directories",
     "chapter": "04",
-    "sections": "4.20–4.22",
+    "sections": "4.21–4.23",
     "title": {
       "zh": "目录遍历、工作目录与相对安全",
       "en": "Directory iteration, cwd and relative safety"
@@ -785,7 +785,7 @@
   {
     "id": "04-devices",
     "chapter": "04",
-    "sections": "4.18, 4.23–4.24",
+    "sections": "4.24",
     "title": {
       "zh": "设备文件与权限边界",
       "en": "Device files and privilege boundaries"
@@ -812,9 +812,38 @@
     "lab": "ls -l /dev/null /dev/zero\ndd if=/dev/zero bs=4 count=1 2>/dev/null | od -An -tx1"
   },
   {
+    "id": "04-ownership",
+    "chapter": "04",
+    "sections": "4.6, 4.11, 4.25",
+    "title": {
+      "zh": "所有权变更与 set-ID 位",
+      "en": "Ownership changes and set-ID bits"
+    },
+    "mechanism": {
+      "zh": "新文件 UID 通常来自创建者的有效 UID，GID 取决于父目录 setgid、文件系统与实现规则。chown(path,uid,gid) 跟随最终符号链接，lchown 操作链接，fchown 针对已打开对象；fchownat 可选择目录基准和跟随规则。-1 表示保持对应身份不变。普通用户不能随意把文件转给其他 UID，组变更也受成员资格和系统策略限制。成功 chown 可能清除 set-ID 位，因此不要先设置执行特权再变更所有者。",
+      "en": "New file UID normally comes from effective UID; GID depends on parent setgid and filesystem policy. chown follows the final symlink, lchown operates on it, fchown targets an open object, and fchownat selects a dirfd and following behavior. -1 preserves an ID. Ordinary users cannot freely transfer ownership or choose arbitrary groups. A successful ownership change can clear set-ID bits; configure credentials before privileged mode bits."
+    },
+    "boundary": {
+      "zh": "优先按打开对象操作，避免路径检查后被替换。不要用 root 运行学习实验。",
+      "en": "Prefer operations on already opened objects to avoid path races. Do not run labs as root."
+    },
+    "exercise": {
+      "zh": "为什么 chown 文件前先 lstat 不足以确保修改的是检查过的对象？",
+      "en": "Why does lstat before chown not ensure you modify the checked object?"
+    },
+    "solution": {
+      "zh": "两次调用之间目录条目可能变化；先安全打开对象并验证 fstat，再 fchown。",
+      "en": "A directory entry can change between calls; safely open, verify with fstat, then fchown."
+    },
+    "refs": [
+      "https://man7.org/linux/man-pages/man2/chown.2.html"
+    ],
+    "lab": null
+  },
+  {
     "id": "05-file",
     "chapter": "05",
-    "sections": "5.2, 5.4, 5.5, 5.6",
+    "sections": "5.2, 5.5",
     "title": {
       "zh": "FILE 流的生命周期与所有权",
       "en": "FILE stream lifetime and ownership"
@@ -843,7 +872,7 @@
   {
     "id": "05-buffer",
     "chapter": "05",
-    "sections": "5.3, 5.8",
+    "sections": "5.3, 5.4, 5.8",
     "title": {
       "zh": "缓冲策略与刷新层次",
       "en": "Buffer policy and flush layers"
@@ -872,7 +901,7 @@
   {
     "id": "05-character",
     "chapter": "05",
-    "sections": "5.5, 5.6",
+    "sections": "5.6, 5.7",
     "title": {
       "zh": "字符、行与动态输入",
       "en": "Character, line and dynamic input"
@@ -1075,7 +1104,7 @@
   {
     "id": "06-reentrant",
     "chapter": "06",
-    "sections": "6.2, 6.4, 6.6",
+    "sections": "6.2, 6.4, 6.6, 6.7",
     "title": {
       "zh": "重入查询、其他数据文件与所有权",
       "en": "Reentrant lookup, other databases and ownership"
@@ -1104,7 +1133,7 @@
   {
     "id": "06-accounting",
     "chapter": "06",
-    "sections": "6.7",
+    "sections": "6.8",
     "title": {
       "zh": "登录记录与审计的限度",
       "en": "Login accounting and its limits"
@@ -1133,7 +1162,7 @@
   {
     "id": "06-host",
     "chapter": "06",
-    "sections": "6.8",
+    "sections": "6.9",
     "title": {
       "zh": "主机标识与系统信息",
       "en": "Host identity and system information"
@@ -1162,7 +1191,7 @@
   {
     "id": "06-calendar",
     "chapter": "06",
-    "sections": "6.9",
+    "sections": "6.10",
     "title": {
       "zh": "UTC、时区、日历转换与 DST",
       "en": "UTC, time zones, calendar conversion and DST"
@@ -1191,7 +1220,7 @@
   {
     "id": "06-clock",
     "chapter": "06",
-    "sections": "6.9, 1.10",
+    "sections": "6.10",
     "title": {
       "zh": "高精度时钟与超时预算",
       "en": "High-resolution clocks and deadline budgets"
@@ -1216,6 +1245,35 @@
       "https://man7.org/linux/man-pages/man2/clock_nanosleep.2.html"
     ],
     "lab": null
+  },
+  {
+    "id": "06-services",
+    "chapter": "06",
+    "sections": "6.6, 6.7",
+    "title": {
+      "zh": "服务、协议与主机数据库",
+      "en": "Service, protocol and host databases"
+    },
+    "mechanism": {
+      "zh": "getservbyname 把服务名和传输协议映射到端口，getprotobyname 解析协议号；这些数据可能由 NSS、配置文件或平台服务提供。服务名并不保证端口上有进程监听。旧式 gethostbyname 主要是 IPv4 风格，返回共享结构且错误接口特殊。新网络程序使用 getaddrinfo 和 getnameinfo，明确 socket 类型和地址族。",
+      "en": "getservbyname maps service name and transport to a port; getprotobyname resolves protocol numbers. NSS, files or platform services can supply the records. A service name does not imply a listener exists. Legacy gethostbyname is IPv4-oriented with shared result storage and a special error interface. New programs use getaddrinfo/getnameinfo with explicit socket type and family."
+    },
+    "boundary": {
+      "zh": "数据库中的端口是网络字节序；解析成功不等于连接成功。",
+      "en": "Service ports are in network byte order; successful resolution does not imply successful connection."
+    },
+    "exercise": {
+      "zh": "查到 http 的端口 80，能否证明本机 Web 服务已启动？",
+      "en": "Does resolving http to port 80 prove a local web service is running?"
+    },
+    "solution": {
+      "zh": "不能；名称数据库只描述映射，需独立检查监听或连接。",
+      "en": "No; the database provides a mapping. Check listening state or connect separately."
+    },
+    "refs": [
+      "https://man7.org/linux/man-pages/man3/getservent.3.html"
+    ],
+    "lab": "python3 -c 'import socket; print(socket.getservbyname(\"http\",\"tcp\"))'"
   },
   {
     "id": "07-startup",
@@ -1249,7 +1307,7 @@
   {
     "id": "07-exit",
     "chapter": "07",
-    "sections": "7.3, 7.8",
+    "sections": "7.3",
     "title": {
       "zh": "终止路径、清理与 exit handler",
       "en": "Termination paths and cleanup handlers"

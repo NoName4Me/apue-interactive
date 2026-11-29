@@ -176,7 +176,7 @@
   {
     "id": "15-selection",
     "chapter": "15",
-    "sections": "15.10, 15.11 + modern",
+    "sections": "15.10, 15.11",
     "title": {
       "zh": "IPC 选择、POSIX 消息队列与故障清理",
       "en": "IPC selection, POSIX queues and failure cleanup"
@@ -234,7 +234,7 @@
   {
     "id": "16-resolve",
     "chapter": "16",
-    "sections": "16.3.3",
+    "sections": "16.3",
     "title": {
       "zh": "名称解析与地址候选",
       "en": "Name resolution and address candidates"
@@ -263,7 +263,7 @@
   {
     "id": "16-connect",
     "chapter": "16",
-    "sections": "16.3.4, 16.4",
+    "sections": "16.3, 16.4",
     "title": {
       "zh": "监听、连接与 accept 的资源关系",
       "en": "Listen, connect and accept resource relationships"
@@ -379,7 +379,7 @@
   {
     "id": "16-diagnosis",
     "chapter": "16",
-    "sections": "16.8 + modern",
+    "sections": "16.8",
     "title": {
       "zh": "从系统调用到网络故障诊断",
       "en": "Diagnosing network failures from syscalls"
@@ -437,7 +437,7 @@
   {
     "id": "17-ancillary",
     "chapter": "17",
-    "sections": "17.3",
+    "sections": "17.4",
     "title": {
       "zh": "sendmsg/recvmsg 与控制消息",
       "en": "sendmsg/recvmsg and ancillary messages"
@@ -466,7 +466,7 @@
   {
     "id": "17-rights",
     "chapter": "17",
-    "sections": "17.3",
+    "sections": "17.4",
     "title": {
       "zh": "文件描述符传递与共享打开状态",
       "en": "Descriptor passing and shared open state"
@@ -524,7 +524,7 @@
   {
     "id": "17-broker",
     "chapter": "17",
-    "sections": "17.4",
+    "sections": "17.5, 17.6",
     "title": {
       "zh": "独立进程打开文件的能力代理",
       "en": "A file-opening capability broker"
@@ -553,7 +553,7 @@
   {
     "id": "17-protocol",
     "chapter": "17",
-    "sections": "17.4",
+    "sections": "17.5, 17.6",
     "title": {
       "zh": "代理协议、并发和资源所有权",
       "en": "Broker protocol, concurrency and ownership"
@@ -582,7 +582,7 @@
   {
     "id": "17-boundary",
     "chapter": "17",
-    "sections": "17.4 + modern",
+    "sections": "17.5, 17.6",
     "title": {
       "zh": "权限分离、最小能力与可验证测试",
       "en": "Privilege separation and verifiable tests"
@@ -609,9 +609,38 @@
     "lab": null
   },
   {
+    "id": "17-unique",
+    "chapter": "17",
+    "sections": "17.3",
+    "title": {
+      "zh": "监听端与独立客户端连接",
+      "en": "Listeners and distinct client connections"
+    },
+    "mechanism": {
+      "zh": "路径型 UNIX stream 服务通过 bind/listen 建立公共入口，每次 accept 返回独立连接 fd，多个客户端不共享同一个字节流。服务端可用 accept 返回地址观察命名端点，但不能把可伪造路径当授权。客户端常不必显式 bind；若协议需要唯一客户端路径，须在私有目录安全创建并清理。socketpair 适合预先关联的双方，不能替代公开监听入口。",
+      "en": "A pathname UNIX stream server uses bind/listen for a shared entry point; each accept returns a separate connected fd, not a common stream. The returned address can identify a named endpoint but is not authorization. Clients often need no explicit bind; if unique client paths are needed, create them safely in private directories and remove them. socketpair connects already-related parties rather than providing a listener."
+    },
+    "boundary": {
+      "zh": "连接断开后，监听仍可接受其他客户端；对端身份应取内核凭据。",
+      "en": "A disconnected client does not stop the listener; obtain identity from kernel credentials."
+    },
+    "exercise": {
+      "zh": "两个客户端分别发送 A 和 B，服务端能否在同一个 accept fd 读取两者？",
+      "en": "Two clients send A and B. Can one accepted fd read both?"
+    },
+    "solution": {
+      "zh": "不能。每个已接受连接对应一个独立字节流。",
+      "en": "No. Each accepted connection has a distinct stream."
+    },
+    "refs": [
+      "https://man7.org/linux/man-pages/man7/unix.7.html"
+    ],
+    "lab": null
+  },
+  {
     "id": "18-line",
     "chapter": "18",
-    "sections": "18.2, 18.3",
+    "sections": "18.2, 18.5",
     "title": {
       "zh": "终端设备与行规程",
       "en": "Terminal devices and line discipline"
@@ -640,7 +669,7 @@
   {
     "id": "18-attributes",
     "chapter": "18",
-    "sections": "18.4–18.6",
+    "sections": "18.4, 18.5, 18.7",
     "title": {
       "zh": "属性读取、修改与波特率",
       "en": "Attribute changes and baud rates"
@@ -669,7 +698,7 @@
   {
     "id": "18-characters",
     "chapter": "18",
-    "sections": "18.7, 18.8",
+    "sections": "18.3, 18.10",
     "title": {
       "zh": "控制字符与信号字符",
       "en": "Special and signal-generating characters"
@@ -698,7 +727,7 @@
   {
     "id": "18-vmin",
     "chapter": "18",
-    "sections": "18.9–18.10",
+    "sections": "18.10, 18.11",
     "title": {
       "zh": "规范模式、非规范模式与 VMIN/VTIME",
       "en": "Canonical/noncanonical reads and VMIN/VTIME"
@@ -727,7 +756,7 @@
   {
     "id": "18-control",
     "chapter": "18",
-    "sections": "18.6, 18.11",
+    "sections": "18.7, 18.8",
     "title": {
       "zh": "排空、丢弃与流量控制",
       "en": "Drain, discard and flow control"
@@ -756,7 +785,7 @@
   {
     "id": "18-identify",
     "chapter": "18",
-    "sections": "18.11–18.13",
+    "sections": "18.9, 18.12, 18.13",
     "title": {
       "zh": "终端标识、窗口尺寸与可移植 UI",
       "en": "Terminal identity, size and portable UI"
@@ -785,7 +814,7 @@
   {
     "id": "18-restore",
     "chapter": "18",
-    "sections": "18.4–18.13",
+    "sections": "18.4, 18.6",
     "title": {
       "zh": "安全修改终端与恢复实验",
       "en": "Safe terminal changes and recovery"
@@ -810,6 +839,35 @@
       "https://man7.org/linux/man-pages/man1/stty.1.html"
     ],
     "lab": null
+  },
+  {
+    "id": "18-stty",
+    "chapter": "18",
+    "sections": "18.6, 18.9, 18.12, 18.13",
+    "title": {
+      "zh": "终端检查、窗口与能力数据库",
+      "en": "Terminal inspection, windows and capability databases"
+    },
+    "mechanism": {
+      "zh": "stty -a 展示终端当前设置，stty -g 提供可用于恢复的表示；交互式程序应自己保存 termios。窗口行列由 TIOCGWINSZ/TIOCSWINSZ 管理，不能仅用 COLUMNS 环境变量。terminfo 描述终端支持的光标移动、清屏和颜色序列，curses 根据这些能力组织屏幕更新并处理按键。终端能力与内核行规程是不同层次。",
+      "en": "stty -a displays current settings and stty -g provides a restorable representation; interactive programs should save termios themselves. TIOCGWINSZ/TIOCSWINSZ manage rows/columns rather than relying only on COLUMNS. terminfo describes cursor, clear and color sequences; curses uses capabilities to update screens and interpret keys. Capabilities and kernel line discipline are separate layers."
+    },
+    "boundary": {
+      "zh": "只在交互终端运行查询命令，不自动改变当前终端。",
+      "en": "Run terminal queries in an interactive terminal; do not automatically change settings."
+    },
+    "exercise": {
+      "zh": "TERM=xterm 是否保证真实终端支持所有 xterm 能力？",
+      "en": "Does TERM=xterm guarantee every xterm feature?"
+    },
+    "solution": {
+      "zh": "不能，TERM 是声明，仍应按能力数据库和实际环境使用。",
+      "en": "No. TERM is a declaration; consult capabilities and actual environment."
+    },
+    "refs": [
+      "https://man7.org/linux/man-pages/man1/stty.1.html"
+    ],
+    "lab": "stty -a\nstty -g\nstty size\nprintf 'TERM=%s\\n' \"$TERM\""
   },
   {
     "id": "19-pair",
@@ -1046,7 +1104,7 @@
   {
     "id": "20-layout",
     "chapter": "20",
-    "sections": "20.3, 20.4",
+    "sections": "20.4",
     "title": {
       "zh": "文件布局、索引和记录寻址",
       "en": "File layout, indexes and record addressing"
@@ -1075,7 +1133,7 @@
   {
     "id": "20-hash",
     "chapter": "20",
-    "sections": "20.4",
+    "sections": "20.4, 20.8",
     "title": {
       "zh": "哈希冲突、删除与空间管理",
       "en": "Hash collisions, deletion and space management"
@@ -1104,7 +1162,7 @@
   {
     "id": "20-locking",
     "chapter": "20",
-    "sections": "20.4, 20.5",
+    "sections": "20.6",
     "title": {
       "zh": "读写锁粒度与并发协议",
       "en": "Read/write lock granularity and concurrency"
@@ -1133,7 +1191,7 @@
   {
     "id": "20-recovery",
     "chapter": "20",
-    "sections": "20.4–20.6 + modern",
+    "sections": "20.4",
     "title": {
       "zh": "崩溃一致性、日志与恢复",
       "en": "Crash consistency, logging and recovery"
@@ -1162,7 +1220,7 @@
   {
     "id": "20-benchmark",
     "chapter": "20",
-    "sections": "20.5, 20.6",
+    "sections": "20.9",
     "title": {
       "zh": "性能测量、缓存与同步策略",
       "en": "Benchmarking, caches and sync policy"
@@ -1191,7 +1249,7 @@
   {
     "id": "20-implementation",
     "chapter": "20",
-    "sections": "20.4–20.6",
+    "sections": "20.7, 20.8",
     "title": {
       "zh": "原创 KV 工程的验收与故障注入",
       "en": "Original KV project acceptance and fault injection"
@@ -1214,6 +1272,35 @@
     },
     "refs": [
       "https://www.sqlite.org/atomiccommit.html"
+    ],
+    "lab": null
+  },
+  {
+    "id": "20-central",
+    "chapter": "20",
+    "sections": "20.5, 20.6",
+    "title": {
+      "zh": "集中式与分散式数据库访问",
+      "en": "Centralized versus decentralized database access"
+    },
+    "mechanism": {
+      "zh": "分散式库让多个进程直接操作相同文件，需要共同的锁、文件格式和恢复协议；任何绕过锁的写者都能破坏一致性。集中式服务把文件所有权交给一个服务器，客户端以 IPC 请求操作，服务器可串行更新或组织读写并发。集中式多一层消息与故障边界，却简化共享状态管理、授权及缓存。分散式减少进程间调用开销，但每个进程都要遵守相同协议。",
+      "en": "A decentralized library lets processes directly access shared files, requiring common locking, format and recovery. A writer bypassing locks can corrupt data. A centralized service owns files and exposes IPC operations, serializing updates or coordinating concurrency. Centralization adds messaging and failure boundaries but simplifies state ownership, authorization and caches; decentralized access avoids IPC overhead but requires common discipline."
+    },
+    "boundary": {
+      "zh": "服务进程单一不意味着自动线程安全或持久；协议仍需明确定义提交点。",
+      "en": "A single server is not automatically thread-safe or durable; define commit semantics."
+    },
+    "exercise": {
+      "zh": "多个进程读写同一 KV 文件时，哪种设计更容易统一缓存失效？",
+      "en": "Which architecture makes cache invalidation easier to coordinate?"
+    },
+    "solution": {
+      "zh": "集中式服务器可集中管理缓存与索引；分散式需要跨进程版本/通知或重新读取协议。",
+      "en": "A central server can own cache/index state; decentralized readers need cross-process versions, notifications or re-read protocols."
+    },
+    "refs": [
+      "https://man7.org/linux/man-pages/man2/fcntl_locking.2.html"
     ],
     "lab": null
   },
@@ -1336,7 +1423,7 @@
   {
     "id": "21-uncertain",
     "chapter": "21",
-    "sections": "21.4, 21.5 + modern",
+    "sections": "21.4, 21.5",
     "title": {
       "zh": "远端不确定结果与幂等性",
       "en": "Remote uncertainty and idempotency"
@@ -1365,7 +1452,7 @@
   {
     "id": "21-shutdown",
     "chapter": "21",
-    "sections": "21.4–21.6",
+    "sections": "21.4, 21.5",
     "title": {
       "zh": "服务恢复、停止与可观测性",
       "en": "Recovery, shutdown and observability"
@@ -1394,7 +1481,7 @@
   {
     "id": "21-integration",
     "chapter": "21",
-    "sections": "21.3–21.6",
+    "sections": "21.4, 21.5",
     "title": {
       "zh": "任务服务端到端工程验收",
       "en": "End-to-end job-service acceptance"
@@ -1417,6 +1504,35 @@
     },
     "refs": [
       "https://openprinting.github.io/cups/"
+    ],
+    "lab": null
+  },
+  {
+    "id": "21-http",
+    "chapter": "21",
+    "sections": "21.3",
+    "title": {
+      "zh": "HTTP 消息边界与 IPP 承载",
+      "en": "HTTP framing and IPP transport"
+    },
+    "mechanism": {
+      "zh": "IPP 通常作为 HTTP 请求体，HTTP 请求行包含方法和资源路径，头部指定 Content-Type: application/ipp 与适当消息长度。响应先解析 HTTP 状态、头部和消息边界，再解析 IPP 二进制体的状态及属性。HTTP/1.1 使用 Content-Length 或 chunked 等规则确定边界；不能把一次 recv 当一个 HTTP 响应。实际客户端使用成熟 HTTP/TLS 库，限制响应体大小与超时。",
+      "en": "IPP is commonly carried in an HTTP request body. Request line specifies method/resource; headers specify Content-Type: application/ipp and appropriate framing. Parse HTTP status, headers and message boundary before decoding IPP binary status/attributes. HTTP/1.1 uses Content-Length or chunked framing; one recv is not a response. Use mature HTTP/TLS libraries with response limits and deadlines."
+    },
+    "boundary": {
+      "zh": "教学模拟服务的 JSON 不是 IPP；不向真实打印机提交实验作业。",
+      "en": "JSON in the mock service is not IPP; do not submit lab jobs to actual printers."
+    },
+    "exercise": {
+      "zh": "HTTP 头声明 Content-Length=100，但连接只传来 50 字节便关闭，能继续解析成功吗？",
+      "en": "Content-Length is 100 but connection closes after 50 bytes. Can this be parsed as success?"
+    },
+    "solution": {
+      "zh": "不能，消息不完整；报告协议/传输失败，远端执行结果可能未知。",
+      "en": "No. The message is incomplete; report transport/protocol failure and preserve uncertainty about remote execution."
+    },
+    "refs": [
+      "https://www.rfc-editor.org/rfc/rfc9112.html"
     ],
     "lab": null
   }

@@ -6,7 +6,7 @@
 
 ## 学习结构
 
-- 21 章、147 个独立双语知识单元，每单元包含机制、边界、推理题与参考来源。
+- 21 章、155 个独立双语知识单元，每单元包含机制、边界、推理题与参考来源。
 - 21 组机制图、42 份 Archify 原生双语 Explainer，使用架构、时序、工作流、状态机、树与数据流六类表达。
 - 18 个可操作的机制实验；21 个章节实验与独立 C 示例。
 - 4 个原创可运行项目：作业控制 Shell（语法子集）、有界 TCP 服务、可恢复追加日志 KV、持久任务服务（模拟远端，非真实 IPP）。
@@ -20,4 +20,4 @@ Run `node scripts/check.mjs`, `sh scripts/check-examples.sh`, and `python3 scrip
 CI checks out the pinned [Archify](https://github.com/tt-a1i/archify) source into `.archify` and builds native HTML via its CLI.
 Browser acceptance and screenshot artifacts are available in Actions. The site is deployed to GitHub Pages after successful acceptance.
 
-The coverage matrix is a learning-topic map, not a guarantee of line-by-line or exhaustive book coverage. Labs target POSIX/Linux; platform-specific observations are identified where applicable. Models simplify OS behavior. Projects are teaching implementations, not production services. No user data is sent to a server; learning state is stored locally.
+The coverage matrix maps 216 substantive numbered top-level sections (excluding introductions and summaries), using the publisher contents. It is a learning-topic map, not a guarantee of line-by-line or exhaustive book coverage. Labs target POSIX/Linux; platform-specific observations are identified where applicable. Models simplify OS behavior. Projects are teaching implementations, not production services. No user data is sent to a server; learning state is stored locally.

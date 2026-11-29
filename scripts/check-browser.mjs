@@ -38,8 +38,10 @@ try {
   assert(await page.locator('#complete-unit').innerText().then(s=>s.includes('取消')),'completion persists');
   await page.locator('#theme').click();
   await page.screenshot({path:'build/screenshots/03-unit-dark.png'});
+  await page.locator('textarea').fill('draft persists');
   await page.locator('#language').click();
   await page.waitForFunction(t=>document.querySelector('#main h1')?.textContent.trim()===t,units.find(u=>u.id==='03-offset').title.en);
+  assert.equal(await page.locator('textarea').inputValue(),'draft persists');
   await page.locator('#language').click();
   await page.locator('#theme').click();
   await page.locator('#search-open').click();
@@ -62,6 +64,7 @@ try {
   await page.evaluate(()=>location.hash='03-offset');
   await page.waitForFunction(()=>document.querySelector('[data-wb="dup"]'));
   assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'mobile horizontal overflow');
+  assert(await page.locator('#menu').isVisible(),'mobile menu must be visible');await page.locator('#menu').click();assert(await page.locator('#sidebar').isVisible(),'mobile nav opens');await page.locator('#menu').click();assert(!(await page.locator('#sidebar').isVisible()),'mobile nav closes');
   await page.screenshot({path:'build/screenshots/04-mobile.png'});
   assert.deepEqual(errors,[]);
   console.log('Browser acceptance passed.');

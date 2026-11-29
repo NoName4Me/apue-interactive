@@ -1,0 +1,1603 @@
+{
+  "source": "https://www.informit.com/store/advanced-programming-in-the-unix-environment-9780321637734",
+  "scope": "Numbered substantive top-level sections, excluding introductions and summaries. Mapping is topic-level, not depth verification.",
+  "sections": [
+    {
+      "section": "1.2",
+      "chapter": "01",
+      "units": [
+        "01-layers"
+      ]
+    },
+    {
+      "section": "1.3",
+      "chapter": "01",
+      "units": [
+        "01-login"
+      ]
+    },
+    {
+      "section": "1.4",
+      "chapter": "01",
+      "units": [
+        "01-namespace"
+      ]
+    },
+    {
+      "section": "1.5",
+      "chapter": "01",
+      "units": [
+        "01-streams"
+      ]
+    },
+    {
+      "section": "1.6",
+      "chapter": "01",
+      "units": [
+        "01-streams"
+      ]
+    },
+    {
+      "section": "1.7",
+      "chapter": "01",
+      "units": [
+        "01-errors"
+      ]
+    },
+    {
+      "section": "1.8",
+      "chapter": "01",
+      "units": [
+        "01-login"
+      ]
+    },
+    {
+      "section": "1.9",
+      "chapter": "01",
+      "units": [
+        "01-signals"
+      ]
+    },
+    {
+      "section": "1.10",
+      "chapter": "01",
+      "units": [
+        "01-time"
+      ]
+    },
+    {
+      "section": "1.11",
+      "chapter": "01",
+      "units": [
+        "01-layers"
+      ]
+    },
+    {
+      "section": "2.2",
+      "chapter": "02",
+      "units": [
+        "02-standards"
+      ]
+    },
+    {
+      "section": "2.3",
+      "chapter": "02",
+      "units": [
+        "02-families"
+      ]
+    },
+    {
+      "section": "2.4",
+      "chapter": "02",
+      "units": [
+        "02-standards",
+        "02-portable"
+      ]
+    },
+    {
+      "section": "2.5",
+      "chapter": "02",
+      "units": [
+        "02-limits",
+        "02-indeterminate"
+      ]
+    },
+    {
+      "section": "2.6",
+      "chapter": "02",
+      "units": [
+        "02-feature"
+      ]
+    },
+    {
+      "section": "2.7",
+      "chapter": "02",
+      "units": [
+        "02-feature"
+      ]
+    },
+    {
+      "section": "2.8",
+      "chapter": "02",
+      "units": [
+        "02-types"
+      ]
+    },
+    {
+      "section": "2.9",
+      "chapter": "02",
+      "units": [
+        "02-standards",
+        "02-portable"
+      ]
+    },
+    {
+      "section": "3.2",
+      "chapter": "03",
+      "units": [
+        "03-open"
+      ]
+    },
+    {
+      "section": "3.3",
+      "chapter": "03",
+      "units": [
+        "03-open"
+      ]
+    },
+    {
+      "section": "3.4",
+      "chapter": "03",
+      "units": [
+        "03-open"
+      ]
+    },
+    {
+      "section": "3.5",
+      "chapter": "03",
+      "units": [
+        "03-open"
+      ]
+    },
+    {
+      "section": "3.6",
+      "chapter": "03",
+      "units": [
+        "03-offset"
+      ]
+    },
+    {
+      "section": "3.7",
+      "chapter": "03",
+      "units": [
+        "03-transfer"
+      ]
+    },
+    {
+      "section": "3.8",
+      "chapter": "03",
+      "units": [
+        "03-transfer"
+      ]
+    },
+    {
+      "section": "3.9",
+      "chapter": "03",
+      "units": [
+        "03-efficiency"
+      ]
+    },
+    {
+      "section": "3.10",
+      "chapter": "03",
+      "units": [
+        "03-offset"
+      ]
+    },
+    {
+      "section": "3.11",
+      "chapter": "03",
+      "units": [
+        "03-atomic"
+      ]
+    },
+    {
+      "section": "3.12",
+      "chapter": "03",
+      "units": [
+        "03-offset"
+      ]
+    },
+    {
+      "section": "3.13",
+      "chapter": "03",
+      "units": [
+        "03-durability"
+      ]
+    },
+    {
+      "section": "3.14",
+      "chapter": "03",
+      "units": [
+        "03-controls"
+      ]
+    },
+    {
+      "section": "3.15",
+      "chapter": "03",
+      "units": [
+        "03-controls"
+      ]
+    },
+    {
+      "section": "3.16",
+      "chapter": "03",
+      "units": [
+        "03-open"
+      ]
+    },
+    {
+      "section": "4.2",
+      "chapter": "04",
+      "units": [
+        "04-metadata"
+      ]
+    },
+    {
+      "section": "4.3",
+      "chapter": "04",
+      "units": [
+        "04-metadata"
+      ]
+    },
+    {
+      "section": "4.4",
+      "chapter": "04",
+      "units": [
+        "04-permissions"
+      ]
+    },
+    {
+      "section": "4.5",
+      "chapter": "04",
+      "units": [
+        "04-permissions"
+      ]
+    },
+    {
+      "section": "4.6",
+      "chapter": "04",
+      "units": [
+        "04-permissions",
+        "04-ownership"
+      ]
+    },
+    {
+      "section": "4.7",
+      "chapter": "04",
+      "units": [
+        "04-permissions"
+      ]
+    },
+    {
+      "section": "4.8",
+      "chapter": "04",
+      "units": [
+        "04-permissions"
+      ]
+    },
+    {
+      "section": "4.9",
+      "chapter": "04",
+      "units": [
+        "04-permissions"
+      ]
+    },
+    {
+      "section": "4.10",
+      "chapter": "04",
+      "units": [
+        "04-permissions"
+      ]
+    },
+    {
+      "section": "4.11",
+      "chapter": "04",
+      "units": [
+        "04-permissions",
+        "04-ownership"
+      ]
+    },
+    {
+      "section": "4.12",
+      "chapter": "04",
+      "units": [
+        "04-filesystem"
+      ]
+    },
+    {
+      "section": "4.13",
+      "chapter": "04",
+      "units": [
+        "04-filesystem"
+      ]
+    },
+    {
+      "section": "4.14",
+      "chapter": "04",
+      "units": [
+        "04-filesystem"
+      ]
+    },
+    {
+      "section": "4.15",
+      "chapter": "04",
+      "units": [
+        "04-links"
+      ]
+    },
+    {
+      "section": "4.16",
+      "chapter": "04",
+      "units": [
+        "04-links"
+      ]
+    },
+    {
+      "section": "4.17",
+      "chapter": "04",
+      "units": [
+        "04-links"
+      ]
+    },
+    {
+      "section": "4.18",
+      "chapter": "04",
+      "units": [
+        "04-links"
+      ]
+    },
+    {
+      "section": "4.19",
+      "chapter": "04",
+      "units": [
+        "04-times"
+      ]
+    },
+    {
+      "section": "4.20",
+      "chapter": "04",
+      "units": [
+        "04-times"
+      ]
+    },
+    {
+      "section": "4.21",
+      "chapter": "04",
+      "units": [
+        "04-directories"
+      ]
+    },
+    {
+      "section": "4.22",
+      "chapter": "04",
+      "units": [
+        "04-directories"
+      ]
+    },
+    {
+      "section": "4.23",
+      "chapter": "04",
+      "units": [
+        "04-directories"
+      ]
+    },
+    {
+      "section": "4.24",
+      "chapter": "04",
+      "units": [
+        "04-devices"
+      ]
+    },
+    {
+      "section": "4.25",
+      "chapter": "04",
+      "units": [
+        "04-permissions",
+        "04-ownership"
+      ]
+    },
+    {
+      "section": "5.2",
+      "chapter": "05",
+      "units": [
+        "05-file"
+      ]
+    },
+    {
+      "section": "5.3",
+      "chapter": "05",
+      "units": [
+        "05-buffer"
+      ]
+    },
+    {
+      "section": "5.4",
+      "chapter": "05",
+      "units": [
+        "05-buffer"
+      ]
+    },
+    {
+      "section": "5.5",
+      "chapter": "05",
+      "units": [
+        "05-file"
+      ]
+    },
+    {
+      "section": "5.6",
+      "chapter": "05",
+      "units": [
+        "05-character"
+      ]
+    },
+    {
+      "section": "5.7",
+      "chapter": "05",
+      "units": [
+        "05-character"
+      ]
+    },
+    {
+      "section": "5.8",
+      "chapter": "05",
+      "units": [
+        "05-buffer"
+      ]
+    },
+    {
+      "section": "5.9",
+      "chapter": "05",
+      "units": [
+        "05-binary"
+      ]
+    },
+    {
+      "section": "5.10",
+      "chapter": "05",
+      "units": [
+        "05-position"
+      ]
+    },
+    {
+      "section": "5.11",
+      "chapter": "05",
+      "units": [
+        "05-format"
+      ]
+    },
+    {
+      "section": "5.12",
+      "chapter": "05",
+      "units": [
+        "05-format"
+      ]
+    },
+    {
+      "section": "5.13",
+      "chapter": "05",
+      "units": [
+        "05-temp"
+      ]
+    },
+    {
+      "section": "5.14",
+      "chapter": "05",
+      "units": [
+        "05-temp"
+      ]
+    },
+    {
+      "section": "5.15",
+      "chapter": "05",
+      "units": [
+        "05-temp"
+      ]
+    },
+    {
+      "section": "6.2",
+      "chapter": "06",
+      "units": [
+        "06-passwd",
+        "06-reentrant"
+      ]
+    },
+    {
+      "section": "6.3",
+      "chapter": "06",
+      "units": [
+        "06-passwd"
+      ]
+    },
+    {
+      "section": "6.4",
+      "chapter": "06",
+      "units": [
+        "06-groups",
+        "06-reentrant"
+      ]
+    },
+    {
+      "section": "6.5",
+      "chapter": "06",
+      "units": [
+        "06-groups"
+      ]
+    },
+    {
+      "section": "6.6",
+      "chapter": "06",
+      "units": [
+        "06-reentrant",
+        "06-services"
+      ]
+    },
+    {
+      "section": "6.7",
+      "chapter": "06",
+      "units": [
+        "06-reentrant",
+        "06-services"
+      ]
+    },
+    {
+      "section": "6.8",
+      "chapter": "06",
+      "units": [
+        "06-accounting"
+      ]
+    },
+    {
+      "section": "6.9",
+      "chapter": "06",
+      "units": [
+        "06-host"
+      ]
+    },
+    {
+      "section": "6.10",
+      "chapter": "06",
+      "units": [
+        "06-calendar",
+        "06-clock"
+      ]
+    },
+    {
+      "section": "7.2",
+      "chapter": "07",
+      "units": [
+        "07-startup"
+      ]
+    },
+    {
+      "section": "7.3",
+      "chapter": "07",
+      "units": [
+        "07-startup",
+        "07-exit"
+      ]
+    },
+    {
+      "section": "7.4",
+      "chapter": "07",
+      "units": [
+        "07-environment"
+      ]
+    },
+    {
+      "section": "7.5",
+      "chapter": "07",
+      "units": [
+        "07-environment"
+      ]
+    },
+    {
+      "section": "7.6",
+      "chapter": "07",
+      "units": [
+        "07-startup",
+        "07-memory",
+        "07-maps"
+      ]
+    },
+    {
+      "section": "7.7",
+      "chapter": "07",
+      "units": [
+        "07-startup",
+        "07-maps"
+      ]
+    },
+    {
+      "section": "7.8",
+      "chapter": "07",
+      "units": [
+        "07-memory",
+        "07-maps"
+      ]
+    },
+    {
+      "section": "7.9",
+      "chapter": "07",
+      "units": [
+        "07-environment"
+      ]
+    },
+    {
+      "section": "7.10",
+      "chapter": "07",
+      "units": [
+        "07-jumps"
+      ]
+    },
+    {
+      "section": "7.11",
+      "chapter": "07",
+      "units": [
+        "07-limits"
+      ]
+    },
+    {
+      "section": "8.2",
+      "chapter": "08",
+      "units": [
+        "08-identity"
+      ]
+    },
+    {
+      "section": "8.3",
+      "chapter": "08",
+      "units": [
+        "08-fork"
+      ]
+    },
+    {
+      "section": "8.4",
+      "chapter": "08",
+      "units": [
+        "08-fork"
+      ]
+    },
+    {
+      "section": "8.5",
+      "chapter": "08",
+      "units": [
+        "08-wait"
+      ]
+    },
+    {
+      "section": "8.6",
+      "chapter": "08",
+      "units": [
+        "08-wait"
+      ]
+    },
+    {
+      "section": "8.7",
+      "chapter": "08",
+      "units": [
+        "08-wait"
+      ]
+    },
+    {
+      "section": "8.8",
+      "chapter": "08",
+      "units": [
+        "08-wait"
+      ]
+    },
+    {
+      "section": "8.9",
+      "chapter": "08",
+      "units": [
+        "08-races"
+      ]
+    },
+    {
+      "section": "8.10",
+      "chapter": "08",
+      "units": [
+        "08-exec"
+      ]
+    },
+    {
+      "section": "8.11",
+      "chapter": "08",
+      "units": [
+        "08-identity"
+      ]
+    },
+    {
+      "section": "8.12",
+      "chapter": "08",
+      "units": [
+        "08-exec",
+        "08-interpreter"
+      ]
+    },
+    {
+      "section": "8.13",
+      "chapter": "08",
+      "units": [
+        "08-exec",
+        "08-interpreter"
+      ]
+    },
+    {
+      "section": "8.14",
+      "chapter": "08",
+      "units": [
+        "08-accounting"
+      ]
+    },
+    {
+      "section": "8.15",
+      "chapter": "08",
+      "units": [
+        "08-users"
+      ]
+    },
+    {
+      "section": "8.16",
+      "chapter": "08",
+      "units": [
+        "08-accounting"
+      ]
+    },
+    {
+      "section": "8.17",
+      "chapter": "08",
+      "units": [
+        "08-accounting"
+      ]
+    },
+    {
+      "section": "9.2",
+      "chapter": "09",
+      "units": [
+        "09-login"
+      ]
+    },
+    {
+      "section": "9.3",
+      "chapter": "09",
+      "units": [
+        "09-login"
+      ]
+    },
+    {
+      "section": "9.4",
+      "chapter": "09",
+      "units": [
+        "09-groups",
+        "09-inspection"
+      ]
+    },
+    {
+      "section": "9.5",
+      "chapter": "09",
+      "units": [
+        "09-groups",
+        "09-inspection"
+      ]
+    },
+    {
+      "section": "9.6",
+      "chapter": "09",
+      "units": [
+        "09-terminal",
+        "09-inspection"
+      ]
+    },
+    {
+      "section": "9.7",
+      "chapter": "09",
+      "units": [
+        "09-terminal",
+        "09-inspection"
+      ]
+    },
+    {
+      "section": "9.8",
+      "chapter": "09",
+      "units": [
+        "09-jobs",
+        "09-pipeline"
+      ]
+    },
+    {
+      "section": "9.9",
+      "chapter": "09",
+      "units": [
+        "09-jobs",
+        "09-pipeline"
+      ]
+    },
+    {
+      "section": "9.10",
+      "chapter": "09",
+      "units": [
+        "09-orphan"
+      ]
+    },
+    {
+      "section": "9.11",
+      "chapter": "09",
+      "units": [
+        "09-login"
+      ]
+    },
+    {
+      "section": "10.2",
+      "chapter": "10",
+      "units": [
+        "10-delivery"
+      ]
+    },
+    {
+      "section": "10.3",
+      "chapter": "10",
+      "units": [
+        "10-action"
+      ]
+    },
+    {
+      "section": "10.4",
+      "chapter": "10",
+      "units": [
+        "10-action"
+      ]
+    },
+    {
+      "section": "10.5",
+      "chapter": "10",
+      "units": [
+        "10-async",
+        "10-restart"
+      ]
+    },
+    {
+      "section": "10.6",
+      "chapter": "10",
+      "units": [
+        "10-async"
+      ]
+    },
+    {
+      "section": "10.7",
+      "chapter": "10",
+      "units": [
+        "10-send"
+      ]
+    },
+    {
+      "section": "10.8",
+      "chapter": "10",
+      "units": [
+        "10-delivery"
+      ]
+    },
+    {
+      "section": "10.9",
+      "chapter": "10",
+      "units": [
+        "10-send"
+      ]
+    },
+    {
+      "section": "10.10",
+      "chapter": "10",
+      "units": [
+        "10-timers"
+      ]
+    },
+    {
+      "section": "10.11",
+      "chapter": "10",
+      "units": [
+        "10-masks"
+      ]
+    },
+    {
+      "section": "10.12",
+      "chapter": "10",
+      "units": [
+        "10-masks"
+      ]
+    },
+    {
+      "section": "10.13",
+      "chapter": "10",
+      "units": [
+        "10-masks"
+      ]
+    },
+    {
+      "section": "10.14",
+      "chapter": "10",
+      "units": [
+        "10-action",
+        "10-restart"
+      ]
+    },
+    {
+      "section": "10.15",
+      "chapter": "10",
+      "units": [
+        "10-nonlocal"
+      ]
+    },
+    {
+      "section": "10.16",
+      "chapter": "10",
+      "units": [
+        "10-masks"
+      ]
+    },
+    {
+      "section": "10.17",
+      "chapter": "10",
+      "units": [
+        "10-nonlocal"
+      ]
+    },
+    {
+      "section": "10.18",
+      "chapter": "10",
+      "units": [
+        "10-nonlocal"
+      ]
+    },
+    {
+      "section": "10.19",
+      "chapter": "10",
+      "units": [
+        "10-timers"
+      ]
+    },
+    {
+      "section": "10.20",
+      "chapter": "10",
+      "units": [
+        "10-send"
+      ]
+    },
+    {
+      "section": "10.21",
+      "chapter": "10",
+      "units": [
+        "10-send"
+      ]
+    },
+    {
+      "section": "10.22",
+      "chapter": "10",
+      "units": [
+        "10-delivery"
+      ]
+    },
+    {
+      "section": "11.2",
+      "chapter": "11",
+      "units": [
+        "11-threads"
+      ]
+    },
+    {
+      "section": "11.3",
+      "chapter": "11",
+      "units": [
+        "11-threads"
+      ]
+    },
+    {
+      "section": "11.4",
+      "chapter": "11",
+      "units": [
+        "11-threads"
+      ]
+    },
+    {
+      "section": "11.5",
+      "chapter": "11",
+      "units": [
+        "11-termination"
+      ]
+    },
+    {
+      "section": "11.6",
+      "chapter": "11",
+      "units": [
+        "11-mutex",
+        "11-deadlock",
+        "11-rwspin",
+        "11-cond",
+        "11-barrier"
+      ]
+    },
+    {
+      "section": "12.2",
+      "chapter": "12",
+      "units": [
+        "12-attrs"
+      ]
+    },
+    {
+      "section": "12.3",
+      "chapter": "12",
+      "units": [
+        "12-attrs"
+      ]
+    },
+    {
+      "section": "12.4",
+      "chapter": "12",
+      "units": [
+        "12-mutexattrs",
+        "12-syncattrs"
+      ]
+    },
+    {
+      "section": "12.5",
+      "chapter": "12",
+      "units": [
+        "12-reentrancy"
+      ]
+    },
+    {
+      "section": "12.6",
+      "chapter": "12",
+      "units": [
+        "12-reentrancy"
+      ]
+    },
+    {
+      "section": "12.7",
+      "chapter": "12",
+      "units": [
+        "12-cancel"
+      ]
+    },
+    {
+      "section": "12.8",
+      "chapter": "12",
+      "units": [
+        "12-sigfork"
+      ]
+    },
+    {
+      "section": "12.9",
+      "chapter": "12",
+      "units": [
+        "12-sigfork"
+      ]
+    },
+    {
+      "section": "12.10",
+      "chapter": "12",
+      "units": [
+        "12-io"
+      ]
+    },
+    {
+      "section": "13.2",
+      "chapter": "13",
+      "units": [
+        "13-daemon",
+        "13-supervision"
+      ]
+    },
+    {
+      "section": "13.3",
+      "chapter": "13",
+      "units": [
+        "13-daemon",
+        "13-supervision",
+        "13-shutdown"
+      ]
+    },
+    {
+      "section": "13.4",
+      "chapter": "13",
+      "units": [
+        "13-logging",
+        "13-supervision"
+      ]
+    },
+    {
+      "section": "13.5",
+      "chapter": "13",
+      "units": [
+        "13-singleton",
+        "13-supervision"
+      ]
+    },
+    {
+      "section": "13.6",
+      "chapter": "13",
+      "units": [
+        "13-conventions",
+        "13-supervision"
+      ]
+    },
+    {
+      "section": "13.7",
+      "chapter": "13",
+      "units": [
+        "13-server",
+        "13-supervision",
+        "13-shutdown"
+      ]
+    },
+    {
+      "section": "14.2",
+      "chapter": "14",
+      "units": [
+        "14-nonblock"
+      ]
+    },
+    {
+      "section": "14.3",
+      "chapter": "14",
+      "units": [
+        "14-locking"
+      ]
+    },
+    {
+      "section": "14.4",
+      "chapter": "14",
+      "units": [
+        "14-select",
+        "14-poll"
+      ]
+    },
+    {
+      "section": "14.5",
+      "chapter": "14",
+      "units": [
+        "14-aio"
+      ]
+    },
+    {
+      "section": "14.6",
+      "chapter": "14",
+      "units": [
+        "14-vectors"
+      ]
+    },
+    {
+      "section": "14.7",
+      "chapter": "14",
+      "units": [
+        "14-vectors"
+      ]
+    },
+    {
+      "section": "14.8",
+      "chapter": "14",
+      "units": [
+        "14-mmap"
+      ]
+    },
+    {
+      "section": "15.2",
+      "chapter": "15",
+      "units": [
+        "15-pipes"
+      ]
+    },
+    {
+      "section": "15.3",
+      "chapter": "15",
+      "units": [
+        "15-popen"
+      ]
+    },
+    {
+      "section": "15.4",
+      "chapter": "15",
+      "units": [
+        "15-popen"
+      ]
+    },
+    {
+      "section": "15.5",
+      "chapter": "15",
+      "units": [
+        "15-fifo"
+      ]
+    },
+    {
+      "section": "15.6",
+      "chapter": "15",
+      "units": [
+        "15-sysv"
+      ]
+    },
+    {
+      "section": "15.7",
+      "chapter": "15",
+      "units": [
+        "15-sysv"
+      ]
+    },
+    {
+      "section": "15.8",
+      "chapter": "15",
+      "units": [
+        "15-semaphores"
+      ]
+    },
+    {
+      "section": "15.9",
+      "chapter": "15",
+      "units": [
+        "15-shared"
+      ]
+    },
+    {
+      "section": "15.10",
+      "chapter": "15",
+      "units": [
+        "15-selection"
+      ]
+    },
+    {
+      "section": "15.11",
+      "chapter": "15",
+      "units": [
+        "15-selection"
+      ]
+    },
+    {
+      "section": "16.2",
+      "chapter": "16",
+      "units": [
+        "16-address"
+      ]
+    },
+    {
+      "section": "16.3",
+      "chapter": "16",
+      "units": [
+        "16-address",
+        "16-resolve",
+        "16-connect"
+      ]
+    },
+    {
+      "section": "16.4",
+      "chapter": "16",
+      "units": [
+        "16-connect",
+        "16-shutdown"
+      ]
+    },
+    {
+      "section": "16.5",
+      "chapter": "16",
+      "units": [
+        "16-transfer",
+        "16-shutdown"
+      ]
+    },
+    {
+      "section": "16.6",
+      "chapter": "16",
+      "units": [
+        "16-options",
+        "16-shutdown"
+      ]
+    },
+    {
+      "section": "16.7",
+      "chapter": "16",
+      "units": [
+        "16-options",
+        "16-shutdown"
+      ]
+    },
+    {
+      "section": "16.8",
+      "chapter": "16",
+      "units": [
+        "16-shutdown",
+        "16-diagnosis"
+      ]
+    },
+    {
+      "section": "17.2",
+      "chapter": "17",
+      "units": [
+        "17-unix",
+        "17-credentials"
+      ]
+    },
+    {
+      "section": "17.3",
+      "chapter": "17",
+      "units": [
+        "17-credentials",
+        "17-unique"
+      ]
+    },
+    {
+      "section": "17.4",
+      "chapter": "17",
+      "units": [
+        "17-ancillary",
+        "17-rights"
+      ]
+    },
+    {
+      "section": "17.5",
+      "chapter": "17",
+      "units": [
+        "17-broker",
+        "17-protocol",
+        "17-boundary"
+      ]
+    },
+    {
+      "section": "17.6",
+      "chapter": "17",
+      "units": [
+        "17-broker",
+        "17-protocol",
+        "17-boundary"
+      ]
+    },
+    {
+      "section": "18.2",
+      "chapter": "18",
+      "units": [
+        "18-line"
+      ]
+    },
+    {
+      "section": "18.3",
+      "chapter": "18",
+      "units": [
+        "18-characters"
+      ]
+    },
+    {
+      "section": "18.4",
+      "chapter": "18",
+      "units": [
+        "18-attributes",
+        "18-restore"
+      ]
+    },
+    {
+      "section": "18.5",
+      "chapter": "18",
+      "units": [
+        "18-line",
+        "18-attributes"
+      ]
+    },
+    {
+      "section": "18.6",
+      "chapter": "18",
+      "units": [
+        "18-restore",
+        "18-stty"
+      ]
+    },
+    {
+      "section": "18.7",
+      "chapter": "18",
+      "units": [
+        "18-attributes",
+        "18-control"
+      ]
+    },
+    {
+      "section": "18.8",
+      "chapter": "18",
+      "units": [
+        "18-control"
+      ]
+    },
+    {
+      "section": "18.9",
+      "chapter": "18",
+      "units": [
+        "18-identify",
+        "18-stty"
+      ]
+    },
+    {
+      "section": "18.10",
+      "chapter": "18",
+      "units": [
+        "18-characters",
+        "18-vmin"
+      ]
+    },
+    {
+      "section": "18.11",
+      "chapter": "18",
+      "units": [
+        "18-vmin"
+      ]
+    },
+    {
+      "section": "18.12",
+      "chapter": "18",
+      "units": [
+        "18-identify",
+        "18-stty"
+      ]
+    },
+    {
+      "section": "18.13",
+      "chapter": "18",
+      "units": [
+        "18-identify",
+        "18-stty"
+      ]
+    },
+    {
+      "section": "19.2",
+      "chapter": "19",
+      "units": [
+        "19-pair"
+      ]
+    },
+    {
+      "section": "19.3",
+      "chapter": "19",
+      "units": [
+        "19-pair",
+        "19-allocate"
+      ]
+    },
+    {
+      "section": "19.4",
+      "chapter": "19",
+      "units": [
+        "19-allocate",
+        "19-child",
+        "19-test"
+      ]
+    },
+    {
+      "section": "19.5",
+      "chapter": "19",
+      "units": [
+        "19-relay",
+        "19-resize",
+        "19-test"
+      ]
+    },
+    {
+      "section": "19.6",
+      "chapter": "19",
+      "units": [
+        "19-relay",
+        "19-usage",
+        "19-test"
+      ]
+    },
+    {
+      "section": "19.7",
+      "chapter": "19",
+      "units": [
+        "19-resize",
+        "19-usage",
+        "19-test"
+      ]
+    },
+    {
+      "section": "20.2",
+      "chapter": "20",
+      "units": [
+        "20-api"
+      ]
+    },
+    {
+      "section": "20.3",
+      "chapter": "20",
+      "units": [
+        "20-api"
+      ]
+    },
+    {
+      "section": "20.4",
+      "chapter": "20",
+      "units": [
+        "20-layout",
+        "20-hash",
+        "20-recovery"
+      ]
+    },
+    {
+      "section": "20.5",
+      "chapter": "20",
+      "units": [
+        "20-central"
+      ]
+    },
+    {
+      "section": "20.6",
+      "chapter": "20",
+      "units": [
+        "20-locking",
+        "20-central"
+      ]
+    },
+    {
+      "section": "20.7",
+      "chapter": "20",
+      "units": [
+        "20-implementation"
+      ]
+    },
+    {
+      "section": "20.8",
+      "chapter": "20",
+      "units": [
+        "20-hash",
+        "20-implementation"
+      ]
+    },
+    {
+      "section": "20.9",
+      "chapter": "20",
+      "units": [
+        "20-benchmark"
+      ]
+    },
+    {
+      "section": "21.2",
+      "chapter": "21",
+      "units": [
+        "21-ipp"
+      ]
+    },
+    {
+      "section": "21.3",
+      "chapter": "21",
+      "units": [
+        "21-client",
+        "21-http"
+      ]
+    },
+    {
+      "section": "21.4",
+      "chapter": "21",
+      "units": [
+        "21-spool",
+        "21-worker",
+        "21-uncertain",
+        "21-shutdown",
+        "21-integration"
+      ]
+    },
+    {
+      "section": "21.5",
+      "chapter": "21",
+      "units": [
+        "21-client",
+        "21-spool",
+        "21-worker",
+        "21-uncertain",
+        "21-shutdown",
+        "21-integration"
+      ]
+    }
+  ]
+}

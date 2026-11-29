@@ -60,7 +60,7 @@
   {
     "id": "08-exec",
     "chapter": "08",
-    "sections": "8.10, 8.13, 8.14",
+    "sections": "8.10, 8.12, 8.13",
     "title": {
       "zh": "exec、PATH、解释器与 shell 注入",
       "en": "exec, PATH, interpreters and shell injection"
@@ -147,7 +147,7 @@
   {
     "id": "08-accounting",
     "chapter": "08",
-    "sections": "8.12, 8.16, 8.17",
+    "sections": "8.14, 8.16, 8.17",
     "title": {
       "zh": "进程记账、优先级与 CPU 时间",
       "en": "Accounting, priorities and CPU time"
@@ -201,6 +201,35 @@
       "https://man7.org/linux/man-pages/man3/getlogin.3.html"
     ],
     "lab": null
+  },
+  {
+    "id": "08-interpreter",
+    "chapter": "08",
+    "sections": "8.12, 8.13",
+    "title": {
+      "zh": "解释器文件与命令执行状态",
+      "en": "Interpreter files and command status"
+    },
+    "mechanism": {
+      "zh": "可执行脚本的 shebang 由支持该机制的内核解释，指定解释器及可选参数；执行文件的路径和原参数组成解释器参数。具体参数拆分规则有平台差异。execve 失败 ENOEXEC 时某些 exec 家族会按契约尝试 shell；这与系统调用本身不同。system 通过 shell 执行字符串，返回 wait 格式状态，-1 表示创建或等待失败。",
+      "en": "On supporting kernels a script shebang names an interpreter and optional argument; the interpreter receives the script path and original arguments. Argument splitting differs by system. Some exec-family wrappers try a shell after ENOEXEC under their contract, unlike execve itself. system executes a shell string and returns a wait-format status, or -1 for creation/wait failure."
+    },
+    "boundary": {
+      "zh": "127 可能是 shell 无法执行，也可能是命令自己的返回值。不要依赖它区分 exec 成功。",
+      "en": "127 may mean shell execution failure or the command's own exit status; it does not distinguish successful exec."
+    },
+    "exercise": {
+      "zh": "为什么直接执行脚本与把其内容交给 shell 可能不等价？",
+      "en": "Why may directly executing a script differ from feeding it to a shell?"
+    },
+    "solution": {
+      "zh": "前者由 shebang 或 exec 契约决定解释器；后者明确使用调用者选定的 shell。",
+      "en": "The former selects an interpreter via shebang/exec contract; the latter uses the chosen shell."
+    },
+    "refs": [
+      "https://man7.org/linux/man-pages/man2/execve.2.html"
+    ],
+    "lab": "printf '#!/bin/sh\\nprintf \"hello\\\\n\"\\n' > hello\nchmod +x hello\n./hello"
   },
   {
     "id": "09-login",
@@ -350,7 +379,7 @@
   {
     "id": "09-pipeline",
     "chapter": "09",
-    "sections": "9.8, 15.2",
+    "sections": "9.8, 9.9",
     "title": {
       "zh": "管道描述符与作业失败路径",
       "en": "Pipeline descriptors and job failure paths"
@@ -379,7 +408,7 @@
   {
     "id": "09-inspection",
     "chapter": "09",
-    "sections": "9.4–9.11",
+    "sections": "9.4–9.7",
     "title": {
       "zh": "从 ps 还原作业关系",
       "en": "Reconstruct job relationships from ps"
@@ -609,6 +638,35 @@
     "lab": null
   },
   {
+    "id": "10-restart",
+    "chapter": "10",
+    "sections": "10.5, 10.14",
+    "title": {
+      "zh": "被中断的系统调用与重启条件",
+      "en": "Interrupted syscalls and restart conditions"
+    },
+    "mechanism": {
+      "zh": "阻塞 read 尚未取得任何字节时被捕获信号中断，可能返回 -1/EINTR，也可能由内核在 handler 返回后重新启动。若已经传输了部分数据，常返回正字节数；此时重试整个请求会重复数据。SA_RESTART 只影响某些调用，poll、等待超时和设备行为各有规则。统一的 I/O 循环要先判正返回，再判 EOF，最后按 errno 分类。",
+      "en": "A blocked read with no transferred bytes may return -1/EINTR after a caught signal or be restarted after the handler. Partial transfer commonly returns a positive count; replaying everything duplicates bytes. SA_RESTART affects only some calls; poll, deadlines and devices have separate rules. An I/O loop checks positive count, EOF, then errno."
+    },
+    "boundary": {
+      "zh": "停止信号改变退出谓词时不能机械地重试 EINTR。截止时间按单调钟重新计算。",
+      "en": "Do not blindly retry EINTR after a shutdown predicate changes. Recompute deadlines using a monotonic clock."
+    },
+    "exercise": {
+      "zh": "write 已写 3 字节返回 3，errno 仍等于 EINTR，应重试全部吗？",
+      "en": "write returns 3 with errno still EINTR. Retry all bytes?"
+    },
+    "solution": {
+      "zh": "不能。正返回优先，推进 3 字节；errno 只有在接口明确的失败条件下才有意义。",
+      "en": "No. Honor the positive result and advance three bytes; errno matters only under defined failure conditions."
+    },
+    "refs": [
+      "https://man7.org/linux/man-pages/man7/signal.7.html"
+    ],
+    "lab": null
+  },
+  {
     "id": "11-threads",
     "chapter": "11",
     "sections": "11.2–11.4",
@@ -669,7 +727,7 @@
   {
     "id": "11-mutex",
     "chapter": "11",
-    "sections": "11.6.1, 11.6.3",
+    "sections": "11.6",
     "title": {
       "zh": "互斥锁、原子性与可见性",
       "en": "Mutexes, atomicity and visibility"
@@ -698,7 +756,7 @@
   {
     "id": "11-deadlock",
     "chapter": "11",
-    "sections": "11.6.2",
+    "sections": "11.6",
     "title": {
       "zh": "锁顺序、死锁与进展性",
       "en": "Lock ordering, deadlock and progress"
@@ -727,7 +785,7 @@
   {
     "id": "11-rwspin",
     "chapter": "11",
-    "sections": "11.6.4, 11.6.5, 11.6.7",
+    "sections": "11.6",
     "title": {
       "zh": "读写锁、旋转等待和选择",
       "en": "Read-write locks, spinning and selection"
@@ -756,7 +814,7 @@
   {
     "id": "11-cond",
     "chapter": "11",
-    "sections": "11.6.6",
+    "sections": "11.6",
     "title": {
       "zh": "条件变量与谓词的原子等待",
       "en": "Condition variables and predicate waits"
@@ -785,7 +843,7 @@
   {
     "id": "11-barrier",
     "chapter": "11",
-    "sections": "11.6.8",
+    "sections": "11.6",
     "title": {
       "zh": "屏障与分阶段并行",
       "en": "Barriers and phased parallelism"
@@ -843,7 +901,7 @@
   {
     "id": "12-mutexattrs",
     "chapter": "12",
-    "sections": "12.4.1",
+    "sections": "12.4",
     "title": {
       "zh": "锁类型、进程共享与 robust",
       "en": "Mutex types, process sharing and robustness"
@@ -872,7 +930,7 @@
   {
     "id": "12-syncattrs",
     "chapter": "12",
-    "sections": "12.4.2–12.4.4",
+    "sections": "12.4",
     "title": {
       "zh": "其他同步属性与超时时钟",
       "en": "Other synchronization attributes and timeout clocks"
@@ -1162,7 +1220,7 @@
   {
     "id": "13-supervision",
     "chapter": "13",
-    "sections": "13.2–13.7 + modern",
+    "sections": "13.2–13.7",
     "title": {
       "zh": "现代监督器与就绪检查",
       "en": "Modern supervision and readiness"
@@ -1191,7 +1249,7 @@
   {
     "id": "13-shutdown",
     "chapter": "13",
-    "sections": "13.3, 13.7 + modern",
+    "sections": "13.3, 13.7",
     "title": {
       "zh": "优雅关闭、排空和不确定结果",
       "en": "Graceful shutdown, draining and uncertain outcomes"
@@ -1278,7 +1336,7 @@
   {
     "id": "14-select",
     "chapter": "14",
-    "sections": "14.4.1",
+    "sections": "14.4",
     "title": {
       "zh": "select/pselect 与信号等待竞态",
       "en": "select/pselect and signal wait races"
@@ -1307,7 +1365,7 @@
   {
     "id": "14-poll",
     "chapter": "14",
-    "sections": "14.4.2 + modern",
+    "sections": "14.4",
     "title": {
       "zh": "poll、epoll、kqueue 与就绪语义",
       "en": "poll, epoll, kqueue and readiness"
