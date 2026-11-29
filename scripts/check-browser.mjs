@@ -10,12 +10,15 @@ try {
   const base='http://127.0.0.1:8765/';
   browser=await chromium.launch({channel:'chrome',args:['--no-sandbox']});
   const page=await browser.newPage({viewport:{width:1440,height:960},permissions:['clipboard-read','clipboard-write']});
+  const initialJSON=[];page.on('request',r=>{if(/\.json(?:$|\?)/.test(r.url()))initialJSON.push(r.url())});let releaseCore;const coreGate=new Promise(resolve=>releaseCore=resolve);await page.route('**/data/core.json',async route=>{await coreGate;await route.continue()});
   const errors=[];
   page.on('pageerror',e=>{errors.push(e.message);console.error('PAGEERROR',e.stack)});page.on('console',m=>{if(m.type()==='error')console.error('BROWSER',m.text())});page.on('response',r=>{if(r.status()>=400)console.error('HTTP',r.status(),r.url())});
-  await page.goto(base);
-  await page.locator('#main h1').waitFor({timeout:10000}).catch(async e=>{console.error('MAIN',await page.locator('#main').innerText());throw e});
+  await page.goto(base,{waitUntil:'commit'});
+  await page.locator('.home-hero h1').waitFor({timeout:10000});assert(await page.locator('.home-console').isVisible(),'static workstation home must paint before data');releaseCore();
+  await page.locator('#nav .chapter-link').first().waitFor({timeout:10000});assert.equal(initialJSON.length,1,'initial boot should fetch only core.json');assert(initialJSON[0].endsWith('/data/core.json'));
+  await page.locator('#main h1').waitFor({timeout:10000});
   await mkdir('build/screenshots',{recursive:true});
-  await page.screenshot({path:'build/screenshots/01-home.png'});
+  await page.screenshot({path:'build/screenshots/01-home.png'});await page.locator('.home-console').screenshot({path:'build/screenshots/14-home-console.png'});
   const units=(await Promise.all(['01-07','08-14','15-21'].map(x=>readFile('docs/data/units-'+x+'.json','utf8').then(JSON.parse)))).flat();
   const guides=JSON.parse(await readFile('docs/data/guides.json','utf8'));
   for(const u of units){
@@ -27,7 +30,7 @@ try {
   await page.locator('#language').click();
   for(const u of units){await page.evaluate(id=>location.hash=id,u.id);await page.waitForFunction(t=>document.querySelector('#main h1')?.textContent.trim()===t,u.title.en,{timeout:10000});assert.equal(await page.locator(guides[u.id]?'[data-guided]':'[data-case]').count(),1,u.id+' English teaching block');}
   await page.locator('#language').click();console.log('All '+units.length+' English unit routes render');
-  await page.evaluate(()=>location.hash='03');await page.locator('[data-quiz]').first().waitFor();assert.equal(await page.locator('[data-quiz] .feedback').first().innerText(),'选择答案后查看解析。');
+  await page.evaluate(()=>location.hash='03');await page.locator('[data-quiz]').first().waitFor();assert.equal(await page.locator('.source-disclosure').count(),1,'chapter source is inline disclosure');assert.equal(await page.locator('a[href*="/examples/"]').count(),0,'no raw-source navigation');await page.locator('.source-disclosure summary').click();await page.locator('.source-disclosure code.syntax').waitFor();assert(await page.locator('.source-disclosure code.syntax').innerText().then(x=>x.includes('open(')));await page.locator('.source-disclosure').screenshot({path:'build/screenshots/15-inline-source.png'});assert.equal(await page.locator('[data-quiz] .feedback').first().innerText(),'选择答案后查看解析。');
   await page.evaluate(()=>location.hash='03-offset');
   await page.waitForFunction(()=>location.hash==='#03-offset'&&document.querySelector('[data-wb="dup"]'));
   await page.locator('[data-step="1"]').click();assert(await page.locator('#guide-body .syn-type').count()>0);assert(await page.locator('#guide-body .syn-function').count()>0);assert.equal(await page.locator('#guide-body code.syntax').textContent(),guides['03-offset'].steps[1].code);await page.locator('#guide-body [data-copy]').click();assert.equal(await page.evaluate(()=>navigator.clipboard.readText()),guides['03-offset'].steps[1].code);await page.locator('[data-step="2"]').click();await page.locator('#guide-body [data-copy]').click();assert.equal(await page.evaluate(()=>navigator.clipboard.readText()),guides['03-offset'].steps[2].code);await page.locator('[data-step="1"]').click();await page.locator('#guide-body .code-block').screenshot({path:'build/screenshots/13-syntax.png',style:'.masthead { visibility:hidden }'});assert(await page.locator('#guide-body').innerText().then(s=>s.includes('dup')));await page.locator('[data-guide-quiz] input').nth(2).check();assert(await page.locator('[data-guide-quiz] .feedback').innerText().then(s=>s.includes('正确')));await page.locator('[data-guided]').screenshot({path:'build/screenshots/05-guided.png',style:'.masthead { visibility:hidden }'});await page.evaluate(()=>window.scrollTo(0,0));await page.screenshot({path:'build/screenshots/02-unit-light.png'});
@@ -62,10 +65,10 @@ try {
   await page.locator('#theme').click();
   await page.locator('#search-open').click();
   await page.locator('#search').fill('mmap');
-  await page.locator('#search-results a').first().waitFor();
+  await page.locator('#search-results a').first().waitFor();assert(await page.evaluate(()=>performance.getEntriesByType('resource').some(x=>x.name.endsWith('/data/search-index.json'))),'search index loads on demand');
   await page.locator('#search-results a').first().click();
   await page.evaluate(()=>location.hash='03-controls');await page.locator('[data-case]').waitFor();await page.locator('[data-case] details summary').click();assert(await page.locator('[data-case] details').evaluate(x=>x.open));assert(await page.locator('#verified-case-lab').isVisible());await page.locator('[data-case]').screenshot({path:'build/screenshots/07-worked-case.png',style:'.masthead { visibility:hidden }'});
-  await page.evaluate(()=>location.hash='projects');await page.locator('#project-0').waitFor();assert.equal(await page.locator('.case-reasoning').count(),4);await page.evaluate(()=>location.hash='review');await page.locator('#needs-review').waitFor();assert(await page.locator('#main').innerText().then(s=>s.includes('分步课程应用题答对')));
+  await page.evaluate(()=>location.hash='coverage');await page.locator('#cov-01').waitFor();await page.evaluate(()=>location.hash='reference');await page.locator('#api-01').waitFor();await page.evaluate(()=>location.hash='projects');await page.locator('#project-0').waitFor();assert.equal(await page.locator('.case-reasoning').count(),4);await page.evaluate(()=>location.hash='review');await page.locator('#needs-review').waitFor();assert(await page.locator('#main').innerText().then(s=>s.includes('分步课程应用题答对')));
   const maps=JSON.parse(await readFile('docs/data/visuals.json','utf8'));
   for(const lang of ['zh','en']){
     if(lang==='en')await page.locator('#language').click();

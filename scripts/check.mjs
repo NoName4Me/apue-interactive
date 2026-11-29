@@ -37,3 +37,14 @@ assert.ok(highlight('int fd = open("x", O_RDONLY);','c').includes('syn-type'));a
 console.log('PASS lossless C, Python, shell and mixed heredoc highlighting');
 
 for(const u of units){const mapped=coverage.sections.filter(x=>x.units.includes(u.id)).map(x=>x.section);assert.equal(u.sections,mapped.join(', '),u.id+' section labels must match coverage');}
+
+const core=await read('data/core.json');assert.deepEqual(core.chapters,lessons);assert.deepEqual(core.units,units);
+const guideKey=await read('data/guide-key.json');assert.deepEqual(guideKey,Object.fromEntries(Object.entries(guides).map(([id,g])=>[id,g.quiz.answer])));
+const searchIndex=await read('data/search-index.json');assert.equal(Object.keys(searchIndex).length,units.length);
+const bundles=await Promise.all(lessons.map(c=>read('data/chapter-data/'+c.id+'.json')));
+for(const c of lessons){const d=bundles.find(x=>x.deep.id===c.id);assert.ok(d,'chapter bundle '+c.id);assert.deepEqual(d.visuals,maps.filter(x=>x.chapter===c.id));assert.deepEqual(d.guides,Object.fromEntries(Object.entries(guides).filter(([id])=>id.startsWith(c.id+'-'))));const chapterCases=Object.fromEntries(Object.entries(cases).filter(([id])=>id.startsWith(c.id+'-')));assert.deepEqual(d.cases,chapterCases);assert.deepEqual(d.caseLabs,Object.fromEntries(Object.entries(caseLabs).filter(([id])=>id.startsWith(c.id+'-'))));}
+for(const d of deep)if(d.example)await fs.access('docs/examples/'+d.example);
+const app=await fs.readFile('docs/app.js','utf8'),html=await fs.readFile('docs/index.html','utf8');
+assert.ok(app.includes("loadJSON('./data/core.json')"));assert.ok(app.includes("chapter-data/'+id+'.json"));assert.ok(app.includes('sourceDisclosure(d.example)'));assert.ok(!app.includes("ext('./examples/'+d.example"));
+assert.ok(html.includes('class="home-console"'));assert.ok(html.includes('class="home-hero"'));assert.ok(!html.includes('正在加载课程'));
+console.log('PASS fast core boot, lazy chapter bundles, lazy search/reference/projects, and inline source declarations');
