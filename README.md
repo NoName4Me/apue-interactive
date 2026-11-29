@@ -31,3 +31,5 @@ Every chapter has an original guided deep lesson (82 steps in total), including 
 - 155 个双语主题单元：21 个分步教学（82 步、独立可执行实验与测验），134 个情境案例（机制推导、代码片段、预测验证任务）。
 - 216 个 APUE 第三版实质性一级小节索引；覆盖指主题映射，不代表逐页复刻或穷尽原书细节。
 - 21 guided lessons with executable labs and assessments; 134 worked cases with excerpts and prediction tasks. Excerpts are not all standalone programs.
+
+27 原生 Archify 机制模型（54 个双语 Explainer），覆盖每章并补足核心分步课程中的资源限制、日历时间、内存、fork、作业控制与 TCP 分帧；四个综合项目各含四个源码走读/故障实验节点。

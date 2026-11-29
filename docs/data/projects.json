@@ -38,6 +38,48 @@
       "09-jobs",
       "09-pipeline",
       "15-pipes"
+    ],
+    "milestones": [
+      {
+        "title": {
+          "zh": "分词 → 管道拓扑",
+          "en": "Tokenization → pipeline topology"
+        },
+        "body": {
+          "zh": "先识别管道与后台标记；对 N 个命令只创建 N−1 条管道，检查失败后如何关闭已创建描述符。",
+          "en": "Identify pipe/background tokens; N commands need N−1 pipes. Inspect cleanup if creation fails."
+        }
+      },
+      {
+        "title": {
+          "zh": "fork / dup2 / exec",
+          "en": "fork / dup2 / exec"
+        },
+        "body": {
+          "zh": "跟踪父子描述符表：子进程完成重定向后关闭全部原始管道端；父进程也必须关闭，读端才能在写者退出后看到 EOF。",
+          "en": "Trace the fd tables: children close original pipe ends after redirection; parent closes its copies so readers see EOF after writers exit."
+        }
+      },
+      {
+        "title": {
+          "zh": "进程组与前台终端",
+          "en": "Process groups and foreground tty"
+        },
+        "body": {
+          "zh": "比较普通 waitpid 与前台作业组等待。用独立交互终端运行 sleep，验证 Ctrl-Z、jobs、fg；非交互测试不假装验证终端控制。",
+          "en": "Compare waitpid and foreground group waiting. In a separate interactive terminal try sleep, Ctrl-Z, jobs and fg; noninteractive tests do not prove tty behavior."
+        }
+      },
+      {
+        "title": {
+          "zh": "失败路径",
+          "en": "Failure path"
+        },
+        "body": {
+          "zh": "测试不存在的命令、非法管道和后台退出。解释子进程为何用 _exit，以及 shell 为何必须回收所有已启动子进程。",
+          "en": "Try a missing command, invalid pipe and background exit. Explain _exit and why all launched children must be reaped."
+        }
+      }
     ]
   },
   {
@@ -79,6 +121,48 @@
       "16-connect",
       "16-transfer",
       "16-shutdown"
+    ],
+    "milestones": [
+      {
+        "title": {
+          "zh": "建立监听与连接对象",
+          "en": "Listener and connection objects"
+        },
+        "body": {
+          "zh": "监听描述符与每个 accept 得到的描述符分别管理；端口 0 由内核选择，使用程序输出的真实端口。",
+          "en": "Manage listener and each accepted fd independently; port 0 lets kernel select a port. Use the printed port."
+        }
+      },
+      {
+        "title": {
+          "zh": "事件循环与非阻塞读写",
+          "en": "Event loop and nonblocking I/O"
+        },
+        "body": {
+          "zh": "检查 poll 事件与实际 read/write 返回值如何对应；EAGAIN 保留连接状态，不是关闭连接的理由。",
+          "en": "Compare poll readiness with actual I/O returns; EAGAIN preserves state rather than closing."
+        }
+      },
+      {
+        "title": {
+          "zh": "分帧与背压",
+          "en": "Framing and backpressure"
+        },
+        "body": {
+          "zh": "拆开四字节长度字段发送，再发送消息主体；客户端一次写入两个帧。验证半包、多包、非法长度以及输出队列上限。",
+          "en": "Split the four-byte length prefix, send payload later, then send two frames together. Verify partial/multiple frames, invalid lengths and output bounds."
+        }
+      },
+      {
+        "title": {
+          "zh": "关闭与故障",
+          "en": "Shutdown and failure"
+        },
+        "body": {
+          "zh": "客户端半关闭、提前断连或不读取响应。检查服务器是否释放连接状态、避免 SIGPIPE、继续服务其他连接。",
+          "en": "Half-close, disconnect early or stop reading. Inspect cleanup, SIGPIPE handling and continued service to others."
+        }
+      }
     ]
   },
   {
@@ -120,6 +204,48 @@
       "20-layout",
       "20-recovery",
       "20-implementation"
+    ],
+    "milestones": [
+      {
+        "title": {
+          "zh": "记录格式与边界检查",
+          "en": "Record format and validation"
+        },
+        "body": {
+          "zh": "先解析固定首部与长度，检查记录是否完整、长度是否越界，再访问键和值；不能把文件内容直接信任为结构体。",
+          "en": "Decode header/lengths, check completeness/bounds before accessing key/value; never trust arbitrary disk bytes as a struct."
+        }
+      },
+      {
+        "title": {
+          "zh": "append 与确认",
+          "en": "Append and acknowledgement"
+        },
+        "body": {
+          "zh": "跟踪写入、短写处理、同步和成功返回。区分文件内容持久化与新建目录项的持久化。",
+          "en": "Trace writes, short writes, synchronization and success return. Distinguish file data persistence from new directory entry persistence."
+        }
+      },
+      {
+        "title": {
+          "zh": "恢复与索引",
+          "en": "Recovery and index"
+        },
+        "body": {
+          "zh": "从头扫描有效记录，后一个有效记录覆盖同键前一个值，删除记录形成 tombstone。截断尾部只恢复合法前缀。",
+          "en": "Scan valid records from the start; latest record wins, deletion forms a tombstone. Recover only the valid prefix after tail truncation."
+        }
+      },
+      {
+        "title": {
+          "zh": "并发和故障注入",
+          "en": "Concurrency and fault injection"
+        },
+        "body": {
+          "zh": "检查锁覆盖的完整读改写区间；实验追加半条记录后重启，解释为何这不是完整事务数据库，也不证明掉电安全。",
+          "en": "Inspect lock coverage of read-modify-write. Append half a record and restart; explain why this is not a full transaction DB or power-loss proof."
+        }
+      }
     ]
   },
   {
@@ -161,6 +287,48 @@
       "21-worker",
       "21-uncertain",
       "21-integration"
+    ],
+    "milestones": [
+      {
+        "title": {
+          "zh": "提交与原子发布",
+          "en": "Submit and atomic publication"
+        },
+        "body": {
+          "zh": "提交时检查 job id、内容与状态，先将完整记录写入临时文件再发布。区分原子可见性与数据持久性。",
+          "en": "Validate job id, content and state; write a complete temp record before publication. Distinguish atomic visibility and persistence."
+        }
+      },
+      {
+        "title": {
+          "zh": "领取与远端执行",
+          "en": "Claim and remote execution"
+        },
+        "body": {
+          "zh": "跟踪 pending→running→accepted。领取本地任务不等于打印完成；模拟远端接受状态独立保存。",
+          "en": "Trace pending→running→accepted. Claiming locally is not physical printing; mock remote acceptance is stored separately."
+        }
+      },
+      {
+        "title": {
+          "zh": "响应丢失与恢复",
+          "en": "Lost reply and recovery"
+        },
+        "body": {
+          "zh": "运行 --lose-reply，检查本地记录与远端记录的差异；recover 必须依据远端查询和稳定 job id，而非盲目重新提交。",
+          "en": "Run --lose-reply, compare local and remote records. Recover by remote query and stable job id, not blind resubmission."
+        }
+      },
+      {
+        "title": {
+          "zh": "协议边界与扩展",
+          "en": "Protocol boundary and extensions"
+        },
+        "body": {
+          "zh": "真实 IPP 有二进制属性组、操作 ID、请求 ID 与 HTTP 传输；当前项目是本地协调协议。对照 RFC 8010/8011，不将 accepted 当成打印完成。",
+          "en": "Real IPP has binary attribute groups, operation IDs, request IDs and HTTP transport. This is a local coordination protocol. Compare RFC 8010/8011; accepted is not printing completed."
+        }
+      }
     ]
   }
 ]

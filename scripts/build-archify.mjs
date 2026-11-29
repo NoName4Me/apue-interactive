@@ -27,9 +27,11 @@ function compact(m,lang){
  if(m.type==='workflow'||m.type==='architecture'){for(const n of m.nodes)lines.push(row(n.id,n.label[lang],n.kind));for(const e of m.edges)lines.push(row(e.from+' > '+e.to,e.label[lang],e.variant));return lines.join('\n')}
  throw Error('Unsupported compact: '+m.type);
 }
+const seen=new Set();
 for(const m of maps){
+ const key=seen.has(m.chapter)?m.chapter+'-'+m.unit:m.chapter;seen.add(m.chapter);
  for(const lang of ['zh','en']){
-  const stem='ch'+m.chapter+'-'+lang,dir='build/archify/'+stem;
+  const stem='ch'+key+'-'+lang,dir='build/archify/'+stem;
   await fs.mkdir(dir,{recursive:true});
   let diagram;
   if(['lifecycle','dataflow'].includes(m.type)){
@@ -43,7 +45,7 @@ for(const m of maps){
   await fs.writeFile(source,text);
   const r=spawnSync(process.execPath,[cli,'finalize','explainer',source,output,'--json'],{encoding:'utf8',timeout:120000,maxBuffer:12*1024*1024});
   await fs.writeFile(path.join(dir,'finalize.log'),(r.stdout||'')+'\n'+(r.stderr||''));
-  if(r.status===0){manifest[m.chapter+'-'+lang]={path:'archify/'+stem+'.html',type:m.type,unit:m.chapter+'-'+m.unit};console.log('PASS',stem,m.type)}
+  if(r.status===0){manifest[key+'-'+lang]={path:'archify/'+stem+'.html',type:m.type,unit:m.chapter+'-'+m.unit};console.log('PASS',stem,m.type)}
   else{failures.push(stem);await fs.rm(output,{force:true});console.error('FAIL',stem,r.status,(r.stdout||r.stderr||'').slice(0,1800))}
  }
 }

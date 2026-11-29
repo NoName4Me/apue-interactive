@@ -55,7 +55,8 @@ try {
   const keys=Object.keys(manifest);
   assert.equal(keys.filter(k=>/^\d\d-(zh|en)$/.test(k)).length,42);
   const native=await browser.newPage({viewport:{width:1440,height:960}});
-  for(const k of keys.filter(k=>/^\d\d-(zh|en)$/.test(k))){
+  assert.equal(keys.length,54);
+  for(const k of keys){
     const entry=manifest[k],href=typeof entry==='string'?entry:entry.path||entry.url||entry.file;
     assert(href,'missing path '+k);
     const url=new URL(href.replace(/^docs\//,''),base);

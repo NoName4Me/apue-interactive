@@ -2344,5 +2344,686 @@
       }
     ],
     "ref": "https://www.rfc-editor.org/rfc/rfc8011.html"
+  },
+  {
+    "chapter": "02",
+    "unit": "limits",
+    "type": "architecture",
+    "title": {
+      "zh": "编译时保证与运行时限制",
+      "en": "Compile-time guarantees and runtime limits"
+    },
+    "conclusion": {
+      "zh": "编译时最低保证不是实际运行环境的上限；先区分资源与路径相关限制。",
+      "en": "A compile-time minimum is not a live limit; distinguish process resources and path-dependent limits."
+    },
+    "nodes": [
+      {
+        "id": "program",
+        "kind": "frontend",
+        "label": {
+          "zh": "应用程序",
+          "en": "Application"
+        },
+        "extra": []
+      },
+      {
+        "id": "headers",
+        "kind": "backend",
+        "label": {
+          "zh": "编译时宏",
+          "en": "Header macros"
+        },
+        "extra": []
+      },
+      {
+        "id": "sysconf",
+        "kind": "backend",
+        "label": {
+          "zh": "sysconf",
+          "en": "sysconf"
+        },
+        "extra": []
+      },
+      {
+        "id": "pathconf",
+        "kind": "backend",
+        "label": {
+          "zh": "pathconf / fpathconf",
+          "en": "pathconf / fpathconf"
+        },
+        "extra": []
+      },
+      {
+        "id": "kernel",
+        "kind": "database",
+        "label": {
+          "zh": "运行时资源",
+          "en": "Runtime resources"
+        },
+        "extra": []
+      },
+      {
+        "id": "fs",
+        "kind": "database",
+        "label": {
+          "zh": "挂载文件系统",
+          "en": "Mounted filesystem"
+        },
+        "extra": []
+      }
+    ],
+    "edges": [
+      {
+        "from": "program",
+        "to": "headers",
+        "label": {
+          "zh": "最低保证",
+          "en": "minimum"
+        },
+        "variant": "default"
+      },
+      {
+        "from": "program",
+        "to": "sysconf",
+        "label": {
+          "zh": "进程限制",
+          "en": "process limit"
+        },
+        "variant": "default"
+      },
+      {
+        "from": "program",
+        "to": "pathconf",
+        "label": {
+          "zh": "路径限制",
+          "en": "path limit"
+        },
+        "variant": "default"
+      },
+      {
+        "from": "sysconf",
+        "to": "kernel",
+        "label": {
+          "zh": "查询",
+          "en": "query"
+        },
+        "variant": "default"
+      },
+      {
+        "from": "pathconf",
+        "to": "fs",
+        "label": {
+          "zh": "查询",
+          "en": "query"
+        },
+        "variant": "default"
+      }
+    ],
+    "steps": [
+      {
+        "zh": "返回 -1 时先检查 errno：无确定上限与错误不同。",
+        "en": "On -1 check errno: indeterminate and failure differ."
+      },
+      {
+        "zh": "相同程序在不同挂载点可得到不同 pathconf 值。",
+        "en": "The same program can obtain different pathconf values on different mounts."
+      }
+    ],
+    "ref": "https://pubs.opengroup.org/onlinepubs/9799919799/functions/sysconf.html"
+  },
+  {
+    "chapter": "06",
+    "unit": "calendar",
+    "type": "architecture",
+    "title": {
+      "zh": "时间点、时区与日历字段",
+      "en": "Instants, zones and calendar fields"
+    },
+    "conclusion": {
+      "zh": "Unix 时间点与本地显示是不同表示；本地时间反解可能存在 DST 歧义。",
+      "en": "An instant and local representation differ; inverse local conversion may be ambiguous around DST."
+    },
+    "nodes": [
+      {
+        "id": "instant",
+        "kind": "frontend",
+        "label": {
+          "zh": "time_t 时间点",
+          "en": "time_t instant"
+        },
+        "extra": []
+      },
+      {
+        "id": "utc",
+        "kind": "backend",
+        "label": {
+          "zh": "gmtime",
+          "en": "gmtime"
+        },
+        "extra": []
+      },
+      {
+        "id": "local",
+        "kind": "backend",
+        "label": {
+          "zh": "localtime",
+          "en": "localtime"
+        },
+        "extra": []
+      },
+      {
+        "id": "zone",
+        "kind": "database",
+        "label": {
+          "zh": "时区规则",
+          "en": "Zone rules"
+        },
+        "extra": []
+      },
+      {
+        "id": "fields",
+        "kind": "database",
+        "label": {
+          "zh": "struct tm",
+          "en": "struct tm"
+        },
+        "extra": []
+      }
+    ],
+    "edges": [
+      {
+        "from": "instant",
+        "to": "utc",
+        "label": {
+          "zh": "UTC",
+          "en": "UTC"
+        },
+        "variant": "default"
+      },
+      {
+        "from": "instant",
+        "to": "local",
+        "label": {
+          "zh": "本地时间",
+          "en": "local time"
+        },
+        "variant": "default"
+      },
+      {
+        "from": "zone",
+        "to": "local",
+        "label": {
+          "zh": "规则",
+          "en": "rules"
+        },
+        "variant": "default"
+      },
+      {
+        "from": "utc",
+        "to": "fields",
+        "label": {
+          "zh": "UTC 字段",
+          "en": "UTC fields"
+        },
+        "variant": "default"
+      },
+      {
+        "from": "local",
+        "to": "fields",
+        "label": {
+          "zh": "本地字段",
+          "en": "local fields"
+        },
+        "variant": "default"
+      }
+    ],
+    "steps": [
+      {
+        "zh": "gmtime/localtime 的结果表达同一时间点。",
+        "en": "gmtime/localtime represent the same instant."
+      },
+      {
+        "zh": "mktime 依赖本地时区；DST 重复或跳过的时刻需明确处理。",
+        "en": "mktime uses local zone rules; repeated/skipped DST times need explicit handling."
+      }
+    ],
+    "ref": "https://pubs.opengroup.org/onlinepubs/9799919799/functions/localtime.html"
+  },
+  {
+    "chapter": "07",
+    "unit": "memory",
+    "type": "architecture",
+    "title": {
+      "zh": "分配器、虚拟地址与物理页",
+      "en": "Allocator, virtual addresses and pages"
+    },
+    "conclusion": {
+      "zh": "malloc 返回虚拟地址范围；分配器与内核页管理不处于同一抽象层。",
+      "en": "malloc returns a virtual address; allocator bookkeeping and kernel page management are distinct layers."
+    },
+    "nodes": [
+      {
+        "id": "process",
+        "kind": "frontend",
+        "label": {
+          "zh": "应用指针",
+          "en": "Application pointer"
+        },
+        "extra": []
+      },
+      {
+        "id": "alloc",
+        "kind": "backend",
+        "label": {
+          "zh": "用户态分配器",
+          "en": "Userspace allocator"
+        },
+        "extra": []
+      },
+      {
+        "id": "va",
+        "kind": "backend",
+        "label": {
+          "zh": "虚拟地址空间",
+          "en": "Virtual address space"
+        },
+        "extra": []
+      },
+      {
+        "id": "kernel",
+        "kind": "backend",
+        "label": {
+          "zh": "内核页管理",
+          "en": "Kernel page management"
+        },
+        "extra": []
+      },
+      {
+        "id": "pages",
+        "kind": "database",
+        "label": {
+          "zh": "驻留物理页",
+          "en": "Resident pages"
+        },
+        "extra": []
+      }
+    ],
+    "edges": [
+      {
+        "from": "process",
+        "to": "alloc",
+        "label": {
+          "zh": "malloc/free",
+          "en": "malloc/free"
+        },
+        "variant": "default"
+      },
+      {
+        "from": "alloc",
+        "to": "va",
+        "label": {
+          "zh": "管理分配区",
+          "en": "manage arenas"
+        },
+        "variant": "default"
+      },
+      {
+        "from": "va",
+        "to": "kernel",
+        "label": {
+          "zh": "缺页与映射",
+          "en": "faults & mappings"
+        },
+        "variant": "default"
+      },
+      {
+        "from": "kernel",
+        "to": "pages",
+        "label": {
+          "zh": "按需驻留",
+          "en": "resident on demand"
+        },
+        "variant": "default"
+      }
+    ],
+    "steps": [
+      {
+        "zh": "free 归还对象给分配器，不保证立即降低 RSS。",
+        "en": "free returns an object to the allocator, not necessarily lowering RSS immediately."
+      },
+      {
+        "zh": "虚拟地址范围增长与 RSS 增长不是同一个指标。",
+        "en": "Virtual address growth is not the same metric as RSS growth."
+      }
+    ],
+    "ref": "https://man7.org/linux/man-pages/man3/malloc.3.html"
+  },
+  {
+    "chapter": "08",
+    "unit": "fork",
+    "type": "architecture",
+    "title": {
+      "zh": "fork 后的共享与隔离",
+      "en": "Shared and isolated state after fork"
+    },
+    "conclusion": {
+      "zh": "父子进程有独立地址空间和描述符表，但继承的描述符仍可引用同一个打开文件描述。",
+      "en": "Parent and child have distinct address spaces and descriptor tables, yet inherited descriptors can refer to the same OFD."
+    },
+    "nodes": [
+      {
+        "id": "parent",
+        "kind": "frontend",
+        "label": {
+          "zh": "父进程",
+          "en": "Parent"
+        },
+        "extra": []
+      },
+      {
+        "id": "child",
+        "kind": "frontend",
+        "label": {
+          "zh": "子进程",
+          "en": "Child"
+        },
+        "extra": []
+      },
+      {
+        "id": "pmem",
+        "kind": "database",
+        "label": {
+          "zh": "父虚拟地址空间",
+          "en": "Parent address space"
+        },
+        "extra": []
+      },
+      {
+        "id": "cmem",
+        "kind": "database",
+        "label": {
+          "zh": "子虚拟地址空间",
+          "en": "Child address space"
+        },
+        "extra": []
+      },
+      {
+        "id": "ofd",
+        "kind": "backend",
+        "label": {
+          "zh": "共享 OFD",
+          "en": "Shared OFD"
+        },
+        "extra": []
+      }
+    ],
+    "edges": [
+      {
+        "from": "parent",
+        "to": "pmem",
+        "label": {
+          "zh": "私有逻辑地址",
+          "en": "private logical memory"
+        },
+        "variant": "default"
+      },
+      {
+        "from": "child",
+        "to": "cmem",
+        "label": {
+          "zh": "私有逻辑地址",
+          "en": "private logical memory"
+        },
+        "variant": "default"
+      },
+      {
+        "from": "parent",
+        "to": "ofd",
+        "label": {
+          "zh": "继承前 fd",
+          "en": "original fd"
+        },
+        "variant": "default"
+      },
+      {
+        "from": "child",
+        "to": "ofd",
+        "label": {
+          "zh": "继承后 fd",
+          "en": "inherited fd"
+        },
+        "variant": "default"
+      }
+    ],
+    "steps": [
+      {
+        "zh": "普通私有映射写入不会改变另一进程的变量；写时复制是常见实现。",
+        "en": "Private mapping writes do not change the other process's variables; copy-on-write is common."
+      },
+      {
+        "zh": "共享 OFD 的文件偏移变化可由另一进程观察。",
+        "en": "Changes to the shared OFD offset are visible to the other process."
+      }
+    ],
+    "ref": "https://man7.org/linux/man-pages/man2/fork.2.html"
+  },
+  {
+    "chapter": "09",
+    "unit": "jobs",
+    "type": "architecture",
+    "title": {
+      "zh": "作业控制：终端、Shell 与进程组",
+      "en": "Job control: terminal, shell and process groups"
+    },
+    "conclusion": {
+      "zh": "终端把交互信号交给前台进程组，不是任意单个 PID。",
+      "en": "The terminal delivers interactive signals to its foreground process group, not an arbitrary PID."
+    },
+    "nodes": [
+      {
+        "id": "terminal",
+        "kind": "frontend",
+        "label": {
+          "zh": "控制终端",
+          "en": "Controlling terminal"
+        },
+        "extra": []
+      },
+      {
+        "id": "shell",
+        "kind": "backend",
+        "label": {
+          "zh": "Shell 进程组",
+          "en": "Shell process group"
+        },
+        "extra": []
+      },
+      {
+        "id": "job",
+        "kind": "backend",
+        "label": {
+          "zh": "前台作业组",
+          "en": "Foreground job group"
+        },
+        "extra": []
+      },
+      {
+        "id": "a",
+        "kind": "backend",
+        "label": {
+          "zh": "管道进程 A",
+          "en": "Pipeline A"
+        },
+        "extra": []
+      },
+      {
+        "id": "b",
+        "kind": "backend",
+        "label": {
+          "zh": "管道进程 B",
+          "en": "Pipeline B"
+        },
+        "extra": []
+      }
+    ],
+    "edges": [
+      {
+        "from": "shell",
+        "to": "terminal",
+        "label": {
+          "zh": "tcsetpgrp",
+          "en": "tcsetpgrp"
+        },
+        "variant": "default"
+      },
+      {
+        "from": "terminal",
+        "to": "job",
+        "label": {
+          "zh": "SIGINT / SIGTSTP",
+          "en": "SIGINT / SIGTSTP"
+        },
+        "variant": "default"
+      },
+      {
+        "from": "job",
+        "to": "a",
+        "label": {
+          "zh": "成员",
+          "en": "member"
+        },
+        "variant": "default"
+      },
+      {
+        "from": "job",
+        "to": "b",
+        "label": {
+          "zh": "成员",
+          "en": "member"
+        },
+        "variant": "default"
+      }
+    ],
+    "steps": [
+      {
+        "zh": "Shell 以进程组为单位切换前台，并等待作业中成员的状态。",
+        "en": "The shell transfers foreground ownership by group and waits for member states."
+      },
+      {
+        "zh": "后台组读控制终端时可能收到 SIGTTIN；完成或停止后 Shell 收回终端。",
+        "en": "Background tty reads may get SIGTTIN; shell reclaims terminal after stop or completion."
+      }
+    ],
+    "ref": "https://pubs.opengroup.org/onlinepubs/9799919799/functions/tcsetpgrp.html"
+  },
+  {
+    "chapter": "16",
+    "unit": "transfer",
+    "type": "architecture",
+    "title": {
+      "zh": "字节流与应用层分帧",
+      "en": "Byte stream and application framing"
+    },
+    "conclusion": {
+      "zh": "TCP 的读取边界不等于消息边界；分帧器必须保存跨次读取状态。",
+      "en": "TCP read boundaries are not message boundaries; a framing parser preserves state across reads."
+    },
+    "nodes": [
+      {
+        "id": "client",
+        "kind": "frontend",
+        "label": {
+          "zh": "客户端",
+          "en": "Client"
+        },
+        "extra": []
+      },
+      {
+        "id": "stream",
+        "kind": "backend",
+        "label": {
+          "zh": "TCP 字节流",
+          "en": "TCP byte stream"
+        },
+        "extra": []
+      },
+      {
+        "id": "buffer",
+        "kind": "database",
+        "label": {
+          "zh": "接收缓冲",
+          "en": "Receive buffer"
+        },
+        "extra": []
+      },
+      {
+        "id": "parser",
+        "kind": "backend",
+        "label": {
+          "zh": "长度前缀解析",
+          "en": "Length-prefix parser"
+        },
+        "extra": []
+      },
+      {
+        "id": "handler",
+        "kind": "backend",
+        "label": {
+          "zh": "完整消息处理",
+          "en": "Complete-message handler"
+        },
+        "extra": []
+      }
+    ],
+    "edges": [
+      {
+        "from": "client",
+        "to": "stream",
+        "label": {
+          "zh": "部分写 / 多次写",
+          "en": "partial / multiple writes"
+        },
+        "variant": "default"
+      },
+      {
+        "from": "stream",
+        "to": "buffer",
+        "label": {
+          "zh": "任意读取分段",
+          "en": "arbitrary read chunks"
+        },
+        "variant": "default"
+      },
+      {
+        "from": "buffer",
+        "to": "parser",
+        "label": {
+          "zh": "保留未完整字节",
+          "en": "retain incomplete bytes"
+        },
+        "variant": "default"
+      },
+      {
+        "from": "parser",
+        "to": "handler",
+        "label": {
+          "zh": "完整帧",
+          "en": "complete frame"
+        },
+        "variant": "default"
+      }
+    ],
+    "steps": [
+      {
+        "zh": "先收齐固定长度首部，检查长度上限，再收 payload。",
+        "en": "Read a complete fixed-size header, check the bound, then receive payload."
+      },
+      {
+        "zh": "一次读取可含半条消息或多条；EOF 时残留不完整帧是协议错误。",
+        "en": "A read may include a partial frame or many frames; an incomplete frame at EOF is a protocol error."
+      }
+    ],
+    "ref": "https://man7.org/linux/man-pages/man2/recv.2.html"
   }
 ]
