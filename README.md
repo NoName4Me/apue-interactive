@@ -22,7 +22,7 @@ An original bilingual learning environment for UNIX / POSIX systems programming 
 
 </div>
 
-\`\`\`text
+~~~text
 ┌─ APUE / tty0 ─────────────────────────────────────────────────────┐
 │                                                                    │
 │   PROCESS ── fd table ── OPEN FILE DESCRIPTION ── inode / object  │
@@ -31,7 +31,7 @@ An original bilingual learning environment for UNIX / POSIX systems programming 
 │                                                                    │
 │   observe  →  reason  →  experiment  →  verify                      │
 └────────────────────────────────────────────────────────────────────┘
-\`\`\`
+~~~
 
 ## 这不是又一份静态笔记
 
@@ -97,22 +97,22 @@ APUE 的难点不只是记住 API，而是理解 **状态由谁持有、调用�
 
 无需安装前端依赖，也不需要构建步骤。使用 Python 启动静态站点：
 
-\`\`\`bash
+~~~bash
 python3 -m http.server 8080 --directory docs
-\`\`\`
+~~~
 
 打开 <http://localhost:8080>。
 
 ### 内容与浏览器检查
 
-\`\`\`bash
+~~~bash
 node scripts/check.mjs
 node scripts/check-visuals.mjs
 sh scripts/check-examples.sh
 python3 scripts/check-guides.py
 python3 scripts/check-case-labs.py
 python3 scripts/check-projects.py
-\`\`\`
+~~~
 
 GitHub Actions 会在发布 Pages 前执行内容、实验和桌面 Chromium 检查。章节数据与较重的教学模块按需加载；首页不必等待全部课程数据下载后才显示。
 
